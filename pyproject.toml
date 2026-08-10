@@ -1,0 +1,64 @@
+[project]
+name = "memtech"
+version = "0.1.0"
+description = "Benchmark infrastructure and baselines for in-loop learned LLM memory (memtech R&D program)"
+requires-python = ">=3.11"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "ruff>=0.12",
+    "pytest>=8",
+    "pre-commit>=4",
+]
+# Tiny-model synthetic batteries (zoology MQAR data path). zoology itself is NOT pip-installed
+# here: its setup.py needs torch at build time and pulls CUDA-only deps (causal_conv1d).
+# Locally/CI it is reached via pytest pythonpath; cloud images `pip install -e` it.
+synth = [
+    "torch>=2.7",
+    "numpy",
+    "pydantic",
+    "einops",
+    "tqdm",
+    "wandb",   # zoology.config -> zoology.utils imports these at module level
+    "pandas",
+]
+# Eval harness for T1/T3 (lm-eval) and T4 (kvpress). kvpress is linux-only (flash-attn path).
+eval = [
+    "lm_eval[hf]==0.4.12",
+    "kvpress==0.5.4; sys_platform == 'linux'",
+]
+# Training stack. Linux-only: no macOS triton wheels exist. flash-attn and torchtitan are
+# installed in the docker image (prebuilt wheel URL there), not resolvable as universal deps.
+train = [
+    "flash-linear-attention[cuda]==0.5.2; sys_platform == 'linux'",
+    "datasets==4.5.0; sys_platform == 'linux'",  # flame issue #53: >=4.6 breaks flame.data
+]
+
+[tool.uv]
+default-groups = ["dev"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/memtech"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests", "scripts"]
+extend-exclude = ["third_party"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["third_party/zoology"]
+markers = [
+    "synth: needs the synth group (torch + zoology) installed",
+    "network: touches the network (HF hub downloads)",
+    "gpu: needs CUDA; never runs on Mac or CPU CI",
+]

@@ -1,0 +1,20 @@
+# Eval jobs (A0 battery, post-train T1/T3, kvpress T4). Cheap cards; Modal free credits
+# absorb A0/T1 loglikelihood batteries when possible (docs/runbook.md).
+
+name: memtech-eval
+
+resources:
+  infra: runpod
+  accelerators: A40:1        # 48GB for long-context kvpress cells; 4090 fine for batteries
+  image_id: ghcr.io/gkirgizov/memtech-eval:latest  # TODO(P1): pin tag
+
+envs:
+  EVAL_CMD: "python scripts/lm_eval_fla.py --help"
+
+setup: |
+  git clone https://github.com/gkirgizov/memtech.git ~/memtech 2>/dev/null || \
+    (cd ~/memtech && git pull)
+
+run: |
+  cd ~/memtech
+  ${EVAL_CMD}

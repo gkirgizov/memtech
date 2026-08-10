@@ -1,0 +1,31 @@
+# 340M/15B flame training run. Anchor rows: --env SPOT=0 (on-demand). Matrix rows: spot.
+# Checkpoint discipline (docs/decisions.md D11): DCP to local NVMe, post-write sync to R2,
+# retain last 2. Resume via flame --checkpoint.load_step -1 after SkyPilot recovery.
+
+name: memtech-train-340m
+
+resources:
+  infra: primeintellect   # anchors may override to an on-demand provider at launch
+  accelerators: H100:8
+  use_spot: true
+  image_id: ghcr.io/gkirgizov/memtech-train:latest  # TODO(P1): pin tag
+
+envs:
+  ARCH: gla            # transformer | retnet | gla | delta_net | delta_net_swa | gated_deltanet
+  SEED: "0"            # pinned across the whole matrix (paired comparisons)
+  WANDB_PROJECT: memtech-foundation
+
+file_mounts:
+  /data:               # frozen tokenized SlimPajama subset + manifest (P1)
+    source: r2://memtech-data     # TODO(P1): bucket name
+    mode: MOUNT_CACHED
+
+setup: |
+  git clone https://github.com/gkirgizov/memtech.git ~/memtech 2>/dev/null || \
+    (cd ~/memtech && git pull)
+
+run: |
+  cd ~/memtech
+  # TODO(P1): exact flame invocation with configs/flame/${ARCH}_340m.json + fla.toml,
+  # frozen-data path /data, torchrun over 8 GPUs, checkpoint local->R2 sync hook.
+  echo "P1 fills this in; smoke first, matrix later"

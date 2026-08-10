@@ -1,0 +1,15 @@
+# Interactive dev box: RunPod Community 4090 (~$0.34/hr). Triton debugging, smoke runs.
+# Usage: just dev-box   (then: ssh memtech-dev; repo arrives by git pull — no rsync)
+
+resources:
+  infra: runpod
+  accelerators: RTX4090:1
+  image_id: ghcr.io/gkirgizov/memtech-train:latest  # TODO(P1): pin tag after first push
+
+setup: |
+  git clone https://github.com/gkirgizov/memtech.git ~/memtech 2>/dev/null || \
+    (cd ~/memtech && git pull)
+
+run: |
+  echo "dev box up; ssh in and work under ~/memtech"
+  sleep infinity

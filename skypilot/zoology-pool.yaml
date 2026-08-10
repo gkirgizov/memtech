@@ -1,0 +1,24 @@
+# P2 zoology sweep pool: RunPod Community 4090s, capped at 2 until >70% util confirmed
+# in wandb (docs/foundation-plan.md, red-team #16). Sweeps are defined as zoology config
+# python files in configs/zoology/ and launched with its native launcher.
+
+name: memtech-zoology
+
+resources:
+  infra: runpod
+  accelerators: RTX4090:1
+  image_id: ghcr.io/gkirgizov/memtech-train:latest  # TODO(P1): pin tag (has fla + torch)
+
+envs:
+  SWEEP_CONFIG: configs/zoology/smoke.py
+  WANDB_PROJECT: memtech-foundation
+
+setup: |
+  git clone https://github.com/gkirgizov/memtech.git ~/memtech 2>/dev/null || \
+    (cd ~/memtech && git pull)
+  cd ~/memtech && git submodule update --init third_party/zoology
+  pip install -e third_party/zoology
+
+run: |
+  cd ~/memtech
+  python -m zoology.launch ${SWEEP_CONFIG} -p

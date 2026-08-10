@@ -1,0 +1,22 @@
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# experiment artifacts — big things live in R2/HF hub, never in git
+data/
+checkpoints/
+outputs/
+wandb/
+*.log
+
+# local registry state is committed; scratch exports are not
+results/scratch/
+
+# os / editor
+.DS_Store
+.idea/
+.vscode/

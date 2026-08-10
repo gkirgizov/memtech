@@ -1,0 +1,6 @@
+[submodule "third_party/zoology"]
+	path = third_party/zoology
+	url = https://github.com/HazyResearch/zoology
+[submodule "third_party/flame"]
+	path = third_party/flame
+	url = https://github.com/gkirgizov/flame
