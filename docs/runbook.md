@@ -24,8 +24,9 @@ Images: `ghcr.io/gkirgizov/memtech-train`, `ghcr.io/gkirgizov/memtech-eval` (def
   registration (flame issue #52) — always go through `scripts/lm_eval_fla.py`.
 - flame: fork `gkirgizov/flame@memtech` (carries #52 workaround, `datasets==4.5.0` pin
   per #53); torchtitan pinned `@0b44d4c` inside the train image.
-- flash-attn: prebuilt wheel URL recorded in `docker/train.Dockerfile` (required by
-  fla attention layers at train AND inference — eval image includes it too).
+- flash-attn: prebuilt wheel `v2.8.3.post1+cu12torch2.7cxx11abiTRUE-cp311` (URL in
+  `docker/train.Dockerfile`; required by fla attention layers at train AND inference —
+  eval image includes it too; image build smoke-imports it to catch ABI drift).
 - Tokenizer: from `fla-hub/gla-340M-15B` (bundled, ungated, matches anchor checkpoint).
 - All HF checkpoints referenced with pinned `revision=`.
 

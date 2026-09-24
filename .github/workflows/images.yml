@@ -1,0 +1,33 @@
+name: images
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["docker/**", ".github/workflows/images.yml"]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubicloud-standard-4
+    strategy:
+      matrix:
+        image: [train, eval]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/${{ matrix.image }}.Dockerfile
+          push: true
+          tags: |
+            ghcr.io/gkirgizov/memtech-${{ matrix.image }}:latest
+            ghcr.io/gkirgizov/memtech-${{ matrix.image }}:${{ github.sha }}
