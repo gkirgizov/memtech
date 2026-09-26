@@ -14,7 +14,9 @@ What we learnt and what we expect to learn next, newest first. Numbers and table
 - Need-scoring is confounded by the benchmark's style. "Will this be needed later?" keeps far more evidence than recency under a budget (77% vs 54% at half the storage), but a plain "is this a personal fact?" keeps 93%. LongMemEval's evidence is personal facts inserted into generic chat, so it cannot tell need from style. H4 needs a benchmark whose evidence is not stylistically marked.
 - Structured walks trade a little recall for reads. Scanning 400-character session heads with Jev, then scoring messages in the top 10 sessions, reads half the tokens and loses 0.027 R@5. On LongMemEval-S histories are too short for this to matter; it is the arm to test on BEAM's 1M-token histories.
 
-**Next.** Kev-4B (running locally): does the open model close the gap to Jev? Cross-encoder control on the GPU day. BEAM for scale and for a need signal that is not pure style.
+Kev-4B on the first 100 test questions (93 scorable, stopped there to free the Mac): R@5 0.753 vs Jev 0.828 on the same questions (−0.075, CI −0.13 to −0.02), vs BM25 0.581 (+0.17) and Kev-0.8B 0.484 (+0.27); calibration error 0.042. At 65 questions it had looked within 0.03 of Jev; the gap grew with more data. The open 4B model is a usable index, clearly below Jev.
+
+**Next.** Cross-encoder control on the GPU day. BEAM for scale and for a need signal that is not pure style.
 
 ## 2026-09-26 — DMM track, day 0–1
 
