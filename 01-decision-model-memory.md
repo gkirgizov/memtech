@@ -20,6 +20,7 @@ Filters: Jev 1.13 via OpenRouter, and open Kev-0.8B zero-shot on an M5 Pro (MLX)
 | Jev over every turn | all user turns, $0.0011/q | 0.875 | +0.261 [+0.214, +0.312] | 0.910 | +0.177 [+0.134, +0.221] |
 | Jev session-head scan → top-10 sessions | 49% of turn text | 0.849 | +0.235 | — | — |
 | Cross-encoder bge-reranker-v2-m3 over every turn | all user turns, local | 0.763 | +0.148 [+0.107, +0.193] | — | — |
+| Dense Qwen3-Embedding-0.6B (205 of 337 q) | index | 0.693 | +0.112 [+0.054, +0.171] | — | — |
 | Oracle evidence | — | — | — | 0.935 | — |
 | No memory | — | — | — | 0.087 | — |
 

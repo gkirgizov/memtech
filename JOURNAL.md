@@ -17,7 +17,9 @@ What we learnt and what we expect to learn next, newest first. Numbers and table
 - Why multi-fact questions miss evidence (BEAM-100K, Jev): the evidence is recognized, not found. For 3–9 evidence messages the median P(relevant) of evidence is 0.64, as for single facts, but only 39% of it ranks in the top 10 (54% at ranks 10–100) and a 16k-character context holds 32% of it. Many messages are about as relevant; nothing prefers the needed subset, and raw messages are too bulky. At 1M with 10+ evidence messages, recognition itself degrades (median P 0.29, 64% ranked below 100).
 - Hypotheses from this, in test order: (A) the context budget is binding — sweep 8k–64k; (B) per-message notes written at storage time raise evidence density; (C) an evidence-conditioned second pass lifts evidence out of the crowd; (D) a topic ledger (running notes per entity) serves the 10+ band where even oracle context fails.
 
-**Next.** Dense-retriever control (running). Budget sweep (A) first. More 1M conversations if the block walk's QA equivalence matters (the retrieval equivalence already holds at 3.4× fewer tokens).
+- Dense-retriever control (Qwen3-Embedding-0.6B, stopped at 205 scorable LongMemEval test questions to free the Mac): R@5 0.693, +0.112 over BM25, level with the cross-encoder (−0.024, within noise), −0.166 below Jev (CI −0.224 to −0.112). Ordering on retrieval: Jev > Kev-4B ≈ cross-encoder ≈ dense > BM25.
+
+**Next.** Budget sweep (A) first. More 1M conversations if the block walk's QA equivalence matters (the retrieval equivalence already holds at 3.4× fewer tokens).
 
 ## 2026-09-26 (evening) — BEAM: scale and the cost of reading everything
 
