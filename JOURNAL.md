@@ -16,7 +16,9 @@ What we learnt and what we expect to learn next, newest first. Numbers and table
 
 - Need-scored retention is dead in its zero-shot form. On BEAM, query-free "will this be needed later?" separates evidence from other messages at chance (AUROC 0.50–0.53). Its apparent gain under a storage budget is a length artifact: keeping the shortest messages retains more evidence than keeping the "needed" ones (0.72 vs 0.56 at half the storage on 100K; 0.54 vs 0.39 at a quarter on 1M). On LongMemEval need beats shortest but loses to a personal-fact detector. So the frozen version of H4 fails on both benchmarks: need is question-relative, and a query-free judge has no question. The founding report's actual H4 (need trained from hindsight reuse labels) is untouched by this.
 
-**Next.** The cross-encoder control on LongMemEval is still running (slow on MPS). Then: a two-level block walk with a cheaper second stage; and QA on BEAM for the winning arms.
+- Interim cross-encoder control (bge-reranker-v2-m3, 0.57B, 95 LongMemEval test questions of the single- and multi-session types): R@5 0.695, above BM25 (+0.12) but below Jev (−0.13, CI excludes zero) and level with Kev-4B (−0.05, within noise). Its probabilities are uncalibrated (ECE 0.49 vs Jev's 0.02). So Jev is more than a reranker on retrieval quality alone, and calibration is a second, separate advantage. Whether Kev-4B beats a same-size reranker is still open. The run continues over the remaining question types.
+
+**Next.** Then: a two-level block walk with a cheaper second stage; and QA on BEAM for the winning arms.
 
 ## 2026-09-26 (later) — Jev via OpenRouter
 
