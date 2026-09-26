@@ -26,7 +26,7 @@ CACHE = Path(__file__).resolve().parents[3] / "data" / "dmm-cache.sqlite"
 ITEM_CHAR_CAP = (
     6000  # a few pasted documents dominate cost otherwise; median user turn is 184 chars
 )
-RETRY_STATUS = {408, 425, 429, 500, 502, 503, 504, 529}
+RETRY_STATUS = {408, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524, 529}
 
 
 class SystemOne:

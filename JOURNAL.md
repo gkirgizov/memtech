@@ -2,6 +2,20 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-09-26 (evening) — BEAM: scale and the cost of reading everything
+
+**What.** Moved to BEAM, whose histories are longer and whose evidence is not stylistically marked. 100K tier: all 20 conversations (400 questions). 1M tier: first 5 conversations (100 questions, ~840 user messages and ~156k tokens per history). Spend ≈ $1.10.
+
+**What we learnt.**
+- The filter keeps winning where BM25 degrades. Jev over every message beats BM25 by +0.13 turn R@5 at 100K (0.48 vs 0.35) and +0.10 at 1M (0.30 vs 0.20); at recall@30 the gap is +0.17 and +0.15. All CIs exclude zero.
+- It is weaker than on LongMemEval: AUROC drops from 0.99 to 0.86 at 1M, and calibration error rises to 0.11. Longer, denser project chats are harder than inserted personal facts.
+- Per-message relevance cannot gather "every mention". Event ordering and summarization stay near zero recall for both methods: those questions need aggregation, not retrieval. Preference questions are where typed relevance shines: 0.78 vs 0.22 recall@30 at 1M.
+- Reading everything is avoidable at 1M. Scan blocks of 10 messages (150 characters of each), then score messages only in the top 8 blocks: recall@10 0.371 vs 0.360 for reading everything, at 46k instead of 156k tokens (3.4× cheaper, $0.0019 per question). This is the first measured constant-factor saving of a structured walk that loses nothing.
+- Coarse gists fail. Whole-session heads (400 characters for ~84 messages) rank sessions worse than BM25. The first-stage unit has to be small enough that a head summarizes it.
+- Engineering: OpenRouter returns occasional 520 gateway errors; the client now retries them and skips a question instead of crashing the run.
+
+**Next.** The cross-encoder control on LongMemEval is still running (slow on MPS). Then: need-scoring on BEAM, where evidence is not style-marked; a two-level block walk with a cheaper second stage; and QA on BEAM for the winning arms.
+
 ## 2026-09-26 (later) — Jev via OpenRouter
 
 **What.** Ran Jev (through OpenRouter, no invite) on the same testbed: flat filter over all 500 questions, supersession probe, need-scored retention, and a session scan over 400-character session heads. Total Jev spend ≈ $2.

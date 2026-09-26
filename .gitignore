@@ -47,3 +47,4 @@ results/dmm/s-*-bm25-*.jsonl
 results/dmm/*--*.jsonl
 data/dmm-cache.sqlite
 results/dmm/s-*.jsonl
+results/dmm/beam-*.jsonl

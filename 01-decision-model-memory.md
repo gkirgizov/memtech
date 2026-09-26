@@ -29,6 +29,18 @@ Filters: Jev 1.13 via OpenRouter, and open Kev-0.8B zero-shot on an M5 Pro (MLX)
 - **Retrieval is the whole gap.** Whenever every evidence session is in context, QA accuracy is 0.94 for every arm, equal to oracle.
 - **Supersession fails at this size.** Shown the stale and the updated evidence for 70 knowledge-update questions, Kev-0.8B picks the current value 41% of the time with dates and 60% with explicit earlier/later labels, against 50% chance.
 
+### BEAM (histories of 100K and 1M tokens)
+
+| Tier | Arm | Turn R@5 | Turn R@10 | Tokens read / q | $ / q |
+|---|---|---|---|---|---|
+| 100K (355 q) | BM25 | 0.346 | 0.417 | — | 0 |
+| 100K | Jev over every message | 0.479 (+0.132 [+0.085, +0.177]) | 0.563 | ~20k | 0.0007 |
+| 1M, 5 conversations (89 q) | BM25 | 0.202 | 0.247 | — | 0 |
+| 1M | Jev over every message | 0.303 (+0.101 [+0.034, +0.169]) | 0.360 | 156k | 0.0066 |
+| 1M | Jev block scan → top 8 blocks | — | 0.371 (vs flat +0.011 [−0.034, +0.067]) | 46k | 0.0019 |
+
+Evidence averages 6.3 messages per question at 1M, so "all evidence in the top 5" is capped; recall@30 shows the same ordering (Jev 0.48 vs BM25 0.34). Aggregation questions (event ordering, summarization) stay near zero for every method.
+
 ## What this means
 
 At Jev's scale a decision model replaces the retrieval index outright and resolves superseded facts without a graph, for about a tenth of a cent per query. The small open model only helps as a fusion partner. Still open: whether Kev-4B closes the gap, whether a same-size cross-encoder matches it (making it "just a reranker" at small scale), and whether the cost-saving walks hold at BEAM's 1M-token histories, where reading everything stops being cheap.

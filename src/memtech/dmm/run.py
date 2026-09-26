@@ -16,6 +16,8 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import httpx
+
 from memtech.dmm import baselines, data, metrics
 
 RESULTS = Path(__file__).resolve().parents[3] / "results" / "dmm"
@@ -34,8 +36,38 @@ class Scored:
 Scorer = Callable[[data.Question, Sequence[data.Item]], Awaitable[Scored]]
 
 
+BLOCK = 10  # messages per block; BEAM-1M sessions hold ~84 user messages
+HEAD = 150  # chars of each message a block shows, so a block scan reads a fraction of the log
+
+
+def blocks(q: data.Question, k: int = BLOCK) -> list[tuple[data.Item, list[str]]]:
+    """Consecutive windows of k user messages within a session -> (block item, turn ids)."""
+    out, cur = [], []
+
+    def flush():
+        if not cur:
+            return
+        gold = any(t.gold for t in cur)
+        first = cur[0].id.replace("answer", "x").replace("noans", "x")
+        bid = f"{'answer' if gold else 'blk'}_{first}"
+        text = "\n".join(f"- {t.text[:HEAD]}" for t in cur)
+        out.append((data.Item(bid, cur[0].session_id, text, cur[0].date), [t.id for t in cur]))
+
+    for t in q.turns:
+        if cur and (t.session_id != cur[0].session_id or len(cur) == k):
+            flush()
+            cur = []
+        cur.append(t)
+    flush()
+    return out
+
+
 def items_of(q: data.Question, gran: str) -> tuple[data.Item, ...]:
-    return q.turns if gran == "turn" else q.sessions
+    if gran == "turn":
+        return q.turns
+    if gran == "block":
+        return tuple(b for b, _ in blocks(q))
+    return q.sessions
 
 
 def _done(path: Path) -> set[str]:
@@ -69,7 +101,11 @@ async def run(
         items = items_of(q, gran)
         async with sem:
             t0 = time.perf_counter()
-            s = await scorer(q, items)
+            try:
+                s = await scorer(q, items)
+            except httpx.HTTPStatusError as e:  # retries exhausted; a resumed run retries it
+                print(f"[{name}] skipped {q.qid}: {e.response.status_code}", file=sys.stderr)
+                return
             ms = (time.perf_counter() - t0) * 1000
         order = sorted(range(len(items)), key=lambda i: -s.scores[i])
         ranked = [items[i].id for i in order]
@@ -127,7 +163,7 @@ def summarize(paths: Sequence[Path], split: str | None = "test", ref: Path | Non
         gran = rows[0]["gran"]
         cells = [p.stem, str(len(rows))]
         for level, m in HEADLINE:
-            if gran == "session" and level == "turn":
+            if gran != "turn" and level == "turn":
                 cells.append("—")
                 continue
             vals = [r["metrics"][level][m] for r in rows]
@@ -182,7 +218,7 @@ async def _filter(a) -> None:
     try:
         out = await run(
             a.name,
-            scorer(client, a.packing, max_n=a.max_n, item_chars=a.item_chars),
+            scorer(client, a.packing, a.max_n, a.max_chars, a.item_chars),
             variant=a.variant,
             gran=a.gran,
             qids=qids,
@@ -199,7 +235,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     b = sub.add_parser("bm25")
     b.add_argument("--variant", default="s")
     b.add_argument("--gran", default="turn", choices=["turn", "session"])
-    b.add_argument("--tok", default="paper", choices=["paper", "norm"])
+    b.add_argument("--tok", default="norm", choices=["paper", "norm"])
     f = sub.add_parser("filter", help="System One filter (Jev or a clone) over every item")
     f.add_argument("name", help="run name, e.g. jev-branches")
     f.add_argument("--base-url", default="https://api.typesafe.ai")
@@ -208,9 +244,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     f.add_argument("--usd-per-mtok", type=float, default=0.042)
     f.add_argument("--packing", default="branches", choices=["branches", "pairs", "pointer"])
     f.add_argument("--max-n", type=int, default=256, help="questions per request")
+    f.add_argument("--max-chars", type=int, default=80_000, help="item text per request")
     f.add_argument("--item-chars", type=int, default=6000, help="truncate each item (head gist)")
     f.add_argument("--variant", default="s")
-    f.add_argument("--gran", default="turn", choices=["turn", "session"])
+    f.add_argument("--gran", default="turn", choices=["turn", "session", "block"])
     f.add_argument("--split", default="all", help="dev | test | all")
     f.add_argument("--limit", type=int, help="first N questions of the chosen split")
     f.add_argument("--concurrency", type=int, default=4, help="questions in flight")

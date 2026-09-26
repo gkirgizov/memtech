@@ -122,6 +122,33 @@ def expand(sess: Path, turns: Path, top_sessions: int, variant: str = "s") -> Pa
     return out
 
 
+def expand_blocks(blk: Path, turns: Path, top: int, variant: str) -> Path:
+    """C at block granularity: score blocks, then rank turns inside the top blocks."""
+    from memtech.dmm.run import blocks
+
+    b_rows = {r["qid"]: r for r in load_rows(blk)}
+    t_rows = {r["qid"]: r for r in load_rows(turns)}
+    qs = {q.qid: q for q in data.load(variant)}
+    tsize = _texts(variant, "turn")
+    out = RESULTS / f"{variant}-turn-bexpand{top}--{blk.stem}--{turns.stem}.jsonl"
+    with out.open("w") as fh:
+        for qid, t in t_rows.items():
+            if qid not in b_rows:
+                continue
+            b = b_rows[qid]
+            members = {item.id: ids for item, ids in blocks(qs[qid])}
+            order = sorted(b["scores"], key=lambda i: -b["scores"][i])
+            chosen = [i for bid in order[:top] for i in members[bid]]
+            rest = [i for bid in order[top:] for i in members[bid]]
+            ranked = sorted(chosen, key=lambda i: -t["scores"][i]) + rest
+            share = sum(tsize[qid][i] for i in chosen) / max(1, sum(tsize[qid].values()))
+            row = _row(t, ranked, list(t["scores"]), share, t)
+            for k in ("tokens", "usd", "ms", "requests"):
+                row[k] += b[k]
+            fh.write(json.dumps(row) + "\n")
+    return out
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -133,6 +160,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     f.add_argument("a", type=Path)
     f.add_argument("b", type=Path)
     f.add_argument("--k", type=int, default=60)
+    be = sub.add_parser("bexpand")
+    be.add_argument("blk", type=Path)
+    be.add_argument("turns", type=Path)
+    be.add_argument("--top", type=int, default=8)
+    be.add_argument("--variant", default="s")
     e = sub.add_parser("expand")
     e.add_argument("sess", type=Path)
     e.add_argument("turns", type=Path)
@@ -140,6 +172,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     a = ap.parse_args(argv)
     if a.cmd == "rerank":
         out = rerank(a.first, a.filt, a.top)
+    elif a.cmd == "bexpand":
+        out = expand_blocks(a.blk, a.turns, a.top, a.variant)
     elif a.cmd == "fuse":
         out = fuse(a.a, a.b, a.k)
     else:

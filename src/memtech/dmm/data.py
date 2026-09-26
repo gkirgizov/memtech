@@ -44,10 +44,12 @@ class Question:
     answer_session_ids: tuple[str, ...]
     turns: tuple[Item, ...]
     sessions: tuple[Item, ...]  # user utterances of a session joined by spaces
+    abstention_override: bool = False
+    stale_ids: tuple = ()  # superseded evidence (BEAM knowledge updates)
 
     @property
     def abstention(self) -> bool:
-        return "_abs" in self.qid
+        return "_abs" in self.qid or self.abstention_override
 
     @property
     def scorable(self) -> bool:
@@ -77,6 +79,12 @@ def _items(raw: dict) -> tuple[tuple[Item, ...], tuple[Item, ...]]:
 
 @cache
 def load(variant: str = "s") -> tuple[Question, ...]:
+    """LongMemEval `oracle|s|m`, or BEAM `beam-<tier>[:<n conversations>]`, e.g. `beam-1m:5`."""
+    if variant.startswith("beam-"):
+        from memtech.dmm import beam
+
+        tier, _, n = variant.removeprefix("beam-").partition(":")
+        return beam.load(tier, int(n) if n else None)
     raw = json.loads((DATA_DIR / FILES[variant]).read_text())
     out = []
     for r in raw:

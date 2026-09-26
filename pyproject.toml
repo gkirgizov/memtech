@@ -31,6 +31,11 @@ dmm = [
     "httpx>=0.27",
     "rank-bm25==0.2.2",
 ]
+# DMM local neural controls (dense retriever, cross-encoder) on MPS/CUDA.
+dmm-local = [
+    "sentence-transformers>=5",
+    "torch>=2.7",
+]
 # Eval harness for T1/T3 (lm-eval) and T4 (kvpress). kvpress is linux-only (flash-attn path).
 eval = [
     "lm_eval[hf]==0.4.12",
