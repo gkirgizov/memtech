@@ -46,6 +46,7 @@ class Question:
     sessions: tuple[Item, ...]  # user utterances of a session joined by spaces
     abstention_override: bool = False
     stale_ids: tuple = ()  # superseded evidence (BEAM knowledge updates)
+    rubric: tuple = ()  # BEAM nugget rubric; empty for LongMemEval
 
     @property
     def abstention(self) -> bool:

@@ -4,6 +4,8 @@ Rows come from `memtech.dmm.qa build`: the answer prompt already contains the ar
 the taskset only asks and judges. Retrieval quality rides along as metrics.
 """
 
+import json
+import re
 from pathlib import Path
 
 import verifiers.v1 as vf
@@ -47,6 +49,22 @@ TEMPLATES = {
 }
 
 
+# BEAM src/prompts.py `unified_llm_judge_base_prompt`, verbatim; scored per rubric item.
+BEAM_JUDGE = (Path(__file__).parent / "beam_judge.txt").read_text()
+SCORE = re.compile(r'"score"\s*:\s*\[?\s*([01](?:\.\d+)?)')
+
+
+class BeamItemJudge(vf.Judge[float]):
+    def build_messages(self, *, rubric_item: str, response: str) -> str:
+        return BEAM_JUDGE.replace("<rubric_item>", rubric_item).replace("<llm_response>", response)
+
+    def parse(self, response: vf.JudgeResponse[float]) -> float:
+        m = SCORE.search(response.text)  # the free-text "reason" is not always valid JSON
+        if m is None:
+            raise ValueError(f"no score in judge reply: {response.text[:200]!r}")
+        return float(m.group(1))
+
+
 class LongMemEvalJudge(vf.Judge[bool]):
     def build_messages(self, *, qtype: str, **fields) -> str:
         self.prompt = TEMPLATES[qtype]
@@ -66,16 +84,28 @@ class QAData(vf.TaskData):
     context_chars: int
     evidence_sessions_in_context: float | None = None
     evidence_turns_in_context: float | None = None
+    n_evidence: int = 0
+    rubric: list[str] = []
 
 
 class QATaskConfig(vf.TaskConfig):
     judge: vf.JudgeConfig = vf.JudgeConfig(model="openai/gpt-5-mini")
+    beam_judge: vf.JudgeConfig = vf.JudgeConfig(model="openai/gpt-4.1-mini")  # BEAM's judge
 
 
 class QATask(vf.Task[QAData, vf.State, QATaskConfig]):
     @vf.reward
     async def correct(self, trace: vf.Trace) -> float:
         d = self.data
+        if d.rubric:  # BEAM: mean of per-item 0 / 0.5 / 1 scores
+            judge = BeamItemJudge(self.config.beam_judge)
+            scores = [
+                (
+                    await judge.evaluate(trace=trace, rubric_item=item, response=trace.last_reply)
+                ).parsed
+                for item in d.rubric
+            ]
+            return sum(scores) / len(scores)
         result = await LongMemEvalJudge(self.config.judge).evaluate(
             trace=trace,
             qtype="abstention" if d.abstention else d.qtype,
@@ -105,8 +135,6 @@ class QATasksetConfig(vf.TasksetConfig):
 
 class LongMemEvalDMM(vf.Taskset[QATask, QATasksetConfig]):
     def load(self) -> list[QATask]:
-        import json
-
         if not self.config.tasks_file:
             raise ValueError("set --taskset.tasks-file to a memtech.dmm.qa build output")
         rows = [json.loads(line) for line in Path(self.config.tasks_file).read_text().splitlines()]

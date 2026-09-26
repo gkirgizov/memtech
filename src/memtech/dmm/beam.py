@@ -105,6 +105,7 @@ def load(tier: str = "100k", conversations: int | None = None) -> tuple[Question
                         ),
                         abstention_override=ability == "abstention",
                         stale_ids=tuple(owner[i] for i in stale if i in owner),
+                        rubric=tuple(str(x) for x in p.get("rubric", [])),
                     )
                 )
     return tuple(out)

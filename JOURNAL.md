@@ -2,6 +2,18 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-09-27 — BEAM QA: where retrieval gains turn into answers
+
+**What.** QA on BEAM with its own rubric judge (gpt-4.1-mini, the official per-item prompt verbatim) for oracle, BM25, Jev, and the 1M block walk. Answerer gpt-6-luna, 16k-character context, as on LongMemEval. Spend ≈ $3.70.
+
+**What we learnt.**
+- At 100K the retrieval gain carries into answers: Jev 0.755 vs BM25 0.676 (+0.079, CI +0.044 to +0.116); oracle 0.843.
+- At 1M it mostly does not, on 100 questions: Jev 0.674 vs BM25 0.629 (+0.045, CI −0.016 to +0.106); the block walk 0.652 (+0.023, not significant). Oracle 0.792. The retrieval lead (+0.10 R@5) shrinks in QA because the answerer often copes with partial evidence, and because n=100 is too small for a 5-point effect.
+- The middle ground is where retrieval matters most. With oracle context, accuracy stays ~0.85 from 1 to 9 evidence messages: the answerer can aggregate a handful of facts when it has them. With retrieved context it falls with evidence count: at 100K, Jev drops from 0.83 (one message) to 0.62 (5–9), BM25 from 0.74 to 0.49. So multi-fact questions fail on finding the facts, not on reasoning over them.
+- At 10+ evidence messages even oracle context fails (0.42 at 1M): twenty evidence messages do not fit a 16k-character budget. That band needs condensation (summaries written at storage time), not better retrieval.
+
+**Next.** The cross-encoder control finishing on LongMemEval. More 1M conversations if the block walk's QA equivalence matters (the retrieval equivalence already holds at 3.4× fewer tokens).
+
 ## 2026-09-26 (evening) — BEAM: scale and the cost of reading everything
 
 **What.** Moved to BEAM, whose histories are longer and whose evidence is not stylistically marked. 100K tier: all 20 conversations (400 questions). 1M tier: first 5 conversations (100 questions, ~840 user messages and ~156k tokens per history). Spend ≈ $1.10.
@@ -9,7 +21,7 @@ What we learnt and what we expect to learn next, newest first. Numbers and table
 **What we learnt.**
 - The filter keeps winning where BM25 degrades. Jev over every message beats BM25 by +0.13 turn R@5 at 100K (0.48 vs 0.35) and +0.10 at 1M (0.30 vs 0.20); at recall@30 the gap is +0.17 and +0.15. All CIs exclude zero.
 - It is weaker than on LongMemEval: AUROC drops from 0.99 to 0.86 at 1M, and calibration error rises to 0.11. Longer, denser project chats are harder than inserted personal facts.
-- Per-message relevance cannot gather "every mention". Event ordering and summarization stay near zero recall for both methods: those questions need aggregation, not retrieval. Preference questions are where typed relevance shines: 0.78 vs 0.22 recall@30 at 1M.
+- Per-message relevance struggles to gather "every mention". Measured as the share of evidence in the top 30, event ordering and summarization reach ~50% at 100K but only 15–20% at 1M, where they span ~20 messages; "all evidence in top 30" is near zero. Those questions need aggregation, not retrieval. Preference questions are where typed relevance shines: 0.78 vs 0.22 recall@30 at 1M.
 - Reading everything is avoidable at 1M. Scan blocks of 10 messages (150 characters of each), then score messages only in the top 8 blocks: recall@10 0.371 vs 0.360 for reading everything, at 46k instead of 156k tokens (3.4× cheaper, $0.0019 per question). This is the first measured constant-factor saving of a structured walk that loses nothing.
 - Coarse gists fail. Whole-session heads (400 characters for ~84 messages) rank sessions worse than BM25. The first-stage unit has to be small enough that a head summarizes it.
 - Engineering: OpenRouter returns occasional 520 gateway errors; the client now retries them and skips a question instead of crashing the run.

@@ -69,7 +69,7 @@ def build(source: str, budget: int, variant: str = "s") -> Path:
             else []
             for q in qs
         }
-        name = source
+        name = f"{variant}-{source}" if variant != "s" else source
     else:
         rows = load_rows(Path(source))
         ranked = {r["qid"]: sorted(r["scores"], key=lambda i: -r["scores"][i]) for r in rows}
@@ -103,6 +103,8 @@ def build(source: str, budget: int, variant: str = "s") -> Path:
                             if gold_sessions
                             else None
                         ),
+                        "n_evidence": len(gold),
+                        "rubric": list(q.rubric),
                     }
                 )
                 + "\n"
@@ -129,7 +131,7 @@ def load_traces(run_dir: Path) -> list[dict]:
             usage = [c.get("usage") or {} for c in t.get("calls") or []]
             cost = sum(u.get("cost") or 0 for u in usage)
             cost += sum(u.get("cost") or 0 for u in t.get("extra_usage") or [])
-            score = (t.get("rewards") or {}).get("correct", {}).get("score")
+            score = ((t.get("rewards") or {}).get("correct") or {}).get("score")
             out.append({**d, "correct": score, "ok": t.get("ok"), "cost": cost})
     return out
 
@@ -178,6 +180,36 @@ def summary(run_dirs: Sequence[Path], ref: Path | None = None) -> str:
     return "\n".join(lines)
 
 
+def bucket(n: int) -> str:
+    return (
+        "0"
+        if n == 0
+        else "1"
+        if n == 1
+        else "2"
+        if n == 2
+        else "3-4"
+        if n <= 4
+        else "5-9"
+        if n <= 9
+        else "10+"
+    )
+
+
+def by_evidence(run_dirs: Sequence[Path]) -> str:
+    """Accuracy per number-of-evidence-messages bucket (0 = abstention)."""
+    order = ["0", "1", "2", "3-4", "5-9", "10+"]
+    lines = ["run | " + " | ".join(order), " | ".join("---" for _ in range(len(order) + 1))]
+    for d in run_dirs:
+        acc: dict[str, list[float]] = defaultdict(list)
+        for r in load_traces(d):
+            if r["correct"] is not None:
+                acc[bucket(r.get("n_evidence", 0))].append(r["correct"])
+        cells = [f"{sum(v) / len(v):.2f} ({len(v)})" if (v := acc.get(b)) else "—" for b in order]
+        lines.append(_tasks_file(d) + " | " + " | ".join(cells))
+    return "\n".join(lines)
+
+
 def _tasks_file(run_dir: Path) -> str:
     for line in (run_dir / "config.toml").read_text().splitlines():
         if line.strip().startswith("tasks_file"):
@@ -191,14 +223,16 @@ def main(argv: Sequence[str] | None = None) -> None:
     b = sub.add_parser("build")
     b.add_argument("source", help="retrieval jsonl, or 'oracle' / 'none'")
     b.add_argument("--budget", type=int, default=16000, help="context chars")
+    b.add_argument("--variant", default="s")
     sm = sub.add_parser("summary", help="accuracy table over eval output dirs")
     sm.add_argument("run_dirs", nargs="+", type=Path)
     sm.add_argument("--ref", type=Path, help="run dir to pair against")
+    sm.add_argument("--by-evidence", action="store_true")
     a = ap.parse_args(argv)
     if a.cmd == "build":
-        print(build(a.source, a.budget))
+        print(build(a.source, a.budget, a.variant))
     else:
-        print(summary(a.run_dirs, a.ref))
+        print(by_evidence(a.run_dirs) if a.by_evidence else summary(a.run_dirs, a.ref))
 
 
 if __name__ == "__main__":

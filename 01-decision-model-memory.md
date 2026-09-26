@@ -41,6 +41,20 @@ Filters: Jev 1.13 via OpenRouter, and open Kev-0.8B zero-shot on an M5 Pro (MLX)
 
 Evidence averages 6.3 messages per question at 1M, so "all evidence in the top 5" is capped; recall@30 shows the same ordering (Jev 0.48 vs BM25 0.34). Aggregation questions (event ordering, summarization) stay near zero for every method.
 
+### BEAM QA (rubric judge, per-item 0 / 0.5 / 1, BEAM's own prompt)
+
+| Tier | Context | Accuracy | Δ vs BM25 |
+|---|---|---|---|
+| 100K (400 q) | oracle | 0.843 | +0.164 [+0.128, +0.201] |
+| 100K | Jev | 0.755 | +0.079 [+0.044, +0.116] |
+| 100K | BM25 | 0.676 | — |
+| 1M, 5 conv (100 q) | oracle | 0.792 | +0.163 [+0.093, +0.235] |
+| 1M | Jev | 0.674 | +0.045 [−0.016, +0.106] |
+| 1M | Jev block walk (3.4× fewer tokens) | 0.652 | +0.023 [−0.045, +0.097] |
+| 1M | BM25 | 0.629 | — |
+
+Accuracy by number of evidence messages (100K): oracle 0.88 / 0.78 / 0.84 / 0.86 for 1 / 2 / 3–4 / 5–9; Jev 0.83 / 0.72 / 0.77 / 0.62; BM25 0.74 / 0.69 / 0.66 / 0.49. At 1M with 10+ evidence messages even oracle context scores 0.42: the evidence exceeds the context budget.
+
 ## What this means
 
 At Jev's scale a decision model replaces the retrieval index outright and resolves superseded facts without a graph, for about a tenth of a cent per query. The small open model only helps as a fusion partner. Still open: whether Kev-4B closes the gap, whether a same-size cross-encoder matches it (making it "just a reranker" at small scale), and whether the cost-saving walks hold at BEAM's 1M-token histories, where reading everything stops being cheap.
