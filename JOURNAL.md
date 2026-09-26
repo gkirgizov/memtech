@@ -14,7 +14,9 @@ What we learnt and what we expect to learn next, newest first. Numbers and table
 - Coarse gists fail. Whole-session heads (400 characters for ~84 messages) rank sessions worse than BM25. The first-stage unit has to be small enough that a head summarizes it.
 - Engineering: OpenRouter returns occasional 520 gateway errors; the client now retries them and skips a question instead of crashing the run.
 
-**Next.** The cross-encoder control on LongMemEval is still running (slow on MPS). Then: need-scoring on BEAM, where evidence is not style-marked; a two-level block walk with a cheaper second stage; and QA on BEAM for the winning arms.
+- Need-scored retention is dead in its zero-shot form. On BEAM, query-free "will this be needed later?" separates evidence from other messages at chance (AUROC 0.50–0.53). Its apparent gain under a storage budget is a length artifact: keeping the shortest messages retains more evidence than keeping the "needed" ones (0.72 vs 0.56 at half the storage on 100K; 0.54 vs 0.39 at a quarter on 1M). On LongMemEval need beats shortest but loses to a personal-fact detector. So the frozen version of H4 fails on both benchmarks: need is question-relative, and a query-free judge has no question. The founding report's actual H4 (need trained from hindsight reuse labels) is untouched by this.
+
+**Next.** The cross-encoder control on LongMemEval is still running (slow on MPS). Then: a two-level block walk with a cheaper second stage; and QA on BEAM for the winning arms.
 
 ## 2026-09-26 (later) — Jev via OpenRouter
 

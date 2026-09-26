@@ -23,7 +23,7 @@ Filters: Jev 1.13 via OpenRouter, and open Kev-0.8B zero-shot on an M5 Pro (MLX)
 | No memory | — | — | — | 0.087 | — |
 
 - **Jev is the index.** Alone it beats BM25 by +0.26 recall with calibrated probabilities (ECE 0.021), and QA lands 2.5 points under oracle. Supersession: 94% (Kev-0.8B: 41%).
-- **Need-scoring is confounded.** Under a 50% budget it keeps 77% of evidence vs 54% for recency, but a "personal fact?" detector keeps 93%: LongMemEval's evidence is stylistically marked.
+- **Zero-shot need-scoring fails.** On LongMemEval a "personal fact?" detector retains more evidence (93% vs 77% at half the storage); on BEAM need is at chance (AUROC ≈ 0.5) and loses to simply keeping the shortest messages (0.72 vs 0.56).
 - **The small filter cannot be the index.** Alone it ranks far below BM25, and its probabilities are overconfident (AUROC 0.93 but ECE 0.21).
 - **It is a strong second opinion.** Its errors are nearly disjoint from BM25's, so fusion lifts recall and QA together. The paper's best retriever reaches 0.644 turn R@5, measured on the harder M variant.
 - **Retrieval is the whole gap.** Whenever every evidence session is in context, QA accuracy is 0.94 for every arm, equal to oracle.
