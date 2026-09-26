@@ -14,7 +14,10 @@ What we learnt and what we expect to learn next, newest first. Numbers and table
 
 - Cross-encoder control, final (bge-reranker-v2-m3, 0.57B, all 337 LongMemEval test questions): R@5 0.763, +0.148 over BM25 but −0.113 below Jev (CI −0.154 to −0.074). Reranking BM25's top 20: cross-encoder +0.131, Jev +0.166. Kev-4B vs the cross-encoder on the 93 shared questions: +0.054, within noise. So Jev is clearly more than a reranker; a 4B open decision model is roughly a good reranker plus calibrated probabilities (ECE 0.04 vs 0.49).
 
-**Next.** Dense-retriever control (running). More 1M conversations if the block walk's QA equivalence matters (the retrieval equivalence already holds at 3.4× fewer tokens).
+- Why multi-fact questions miss evidence (BEAM-100K, Jev): the evidence is recognized, not found. For 3–9 evidence messages the median P(relevant) of evidence is 0.64, as for single facts, but only 39% of it ranks in the top 10 (54% at ranks 10–100) and a 16k-character context holds 32% of it. Many messages are about as relevant; nothing prefers the needed subset, and raw messages are too bulky. At 1M with 10+ evidence messages, recognition itself degrades (median P 0.29, 64% ranked below 100).
+- Hypotheses from this, in test order: (A) the context budget is binding — sweep 8k–64k; (B) per-message notes written at storage time raise evidence density; (C) an evidence-conditioned second pass lifts evidence out of the crowd; (D) a topic ledger (running notes per entity) serves the 10+ band where even oracle context fails.
+
+**Next.** Dense-retriever control (running). Budget sweep (A) first. More 1M conversations if the block walk's QA equivalence matters (the retrieval equivalence already holds at 3.4× fewer tokens).
 
 ## 2026-09-26 (evening) — BEAM: scale and the cost of reading everything
 
