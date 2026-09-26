@@ -2,6 +2,20 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-09-26 (later) — Jev via OpenRouter
+
+**What.** Ran Jev (through OpenRouter, no invite) on the same testbed: flat filter over all 500 questions, supersession probe, need-scored retention, and a session scan over 400-character session heads. Total Jev spend ≈ $2.
+
+**What we learnt.**
+- At Jev's scale the filter *is* the index. Scoring every message alone beats tuned BM25 by +0.26 turn R@5 (0.875 vs 0.614) and reaches R@10 0.967, at $0.0011 and 0.7 s per question. QA rises from 0.734 to 0.910, 2.5 points under the oracle ceiling.
+- Its probabilities are calibrated out of the box (ECE 0.021, AUROC 0.994), so thresholds can replace a fixed top-k.
+- Fusion with BM25 now hurts: BM25 only adds noise once the filter is strong. The Kev-0.8B lesson ("fusion partner") was a small-model lesson.
+- Typed questions solve supersession at this scale: 94% correct on "which message holds the current value", with or without dates. Update-correctness does not need a knowledge graph here. Kev-0.8B was at 41%.
+- Need-scoring is confounded by the benchmark's style. "Will this be needed later?" keeps far more evidence than recency under a budget (77% vs 54% at half the storage), but a plain "is this a personal fact?" keeps 93%. LongMemEval's evidence is personal facts inserted into generic chat, so it cannot tell need from style. H4 needs a benchmark whose evidence is not stylistically marked.
+- Structured walks trade a little recall for reads. Scanning 400-character session heads with Jev, then scoring messages in the top 10 sessions, reads half the tokens and loses 0.027 R@5. On LongMemEval-S histories are too short for this to matter; it is the arm to test on BEAM's 1M-token histories.
+
+**Next.** Kev-4B (running locally): does the open model close the gap to Jev? Cross-encoder control on the GPU day. BEAM for scale and for a need signal that is not pure style.
+
 ## 2026-09-26 — DMM track, day 0–1
 
 **What.** Started the decision-model memory track (report `01-decision-model-memory.md`, decisions D14–D17). Question: can a System One decision model (Jev, or open clones like Kev) asking "is this memory needed for this query?" of every stored item replace embedding retrieval, and can its typed questions supply storage policy?

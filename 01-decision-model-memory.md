@@ -8,18 +8,22 @@
 
 ## Results so far
 
-Filter so far: open Kev-0.8B, zero-shot, run locally on an M5 Pro (MLX). Jev is pending an API key. Test split: 337 questions for retrieval, 402 for QA. Δ is paired against tuned BM25 with a 95% bootstrap CI.
+Filters: Jev 1.13 via OpenRouter, and open Kev-0.8B zero-shot on an M5 Pro (MLX). Kev-4B is running. Test split: 337 questions for retrieval, 402 for QA. Δ is paired against tuned BM25 with a 95% bootstrap CI.
 
 | Arm | What it reads | Turn R@5 | Δ R@5 | QA acc | Δ QA |
 |---|---|---|---|---|---|
 | BM25, paper tokenization | nothing | 0.501 | −0.113 [−0.154, −0.074] | — | — |
 | BM25, tuned (control) | nothing | 0.614 | — | 0.734 | — |
-| Filter over every turn | all user turns | 0.407 | −0.208 [−0.270, −0.148] | — | — |
-| BM25 top-10, filter reranks | 5% of turn text | 0.671 | +0.056 [+0.021, +0.095] | 0.759 | +0.025 [−0.002, +0.052] |
-| BM25 ⊕ filter, rank fusion | all user turns | 0.709 | +0.095 [+0.050, +0.139] | 0.796 | +0.062 [+0.030, +0.100] |
+| Kev-0.8B over every turn | all user turns | 0.407 | −0.208 [−0.270, −0.148] | — | — |
+| BM25 top-10, Kev-0.8B reranks | 5% of turn text | 0.671 | +0.056 [+0.021, +0.095] | 0.759 | +0.025 [−0.002, +0.052] |
+| BM25 ⊕ Kev-0.8B, rank fusion | all user turns | 0.709 | +0.095 [+0.050, +0.139] | 0.796 | +0.062 [+0.030, +0.100] |
+| Jev over every turn | all user turns, $0.0011/q | 0.875 | +0.261 [+0.214, +0.312] | 0.910 | +0.177 [+0.134, +0.221] |
+| Jev session-head scan → top-10 sessions | 49% of turn text | 0.849 | +0.235 | — | — |
 | Oracle evidence | — | — | — | 0.935 | — |
 | No memory | — | — | — | 0.087 | — |
 
+- **Jev is the index.** Alone it beats BM25 by +0.26 recall with calibrated probabilities (ECE 0.021), and QA lands 2.5 points under oracle. Supersession: 94% (Kev-0.8B: 41%).
+- **Need-scoring is confounded.** Under a 50% budget it keeps 77% of evidence vs 54% for recency, but a "personal fact?" detector keeps 93%: LongMemEval's evidence is stylistically marked.
 - **The small filter cannot be the index.** Alone it ranks far below BM25, and its probabilities are overconfident (AUROC 0.93 but ECE 0.21).
 - **It is a strong second opinion.** Its errors are nearly disjoint from BM25's, so fusion lifts recall and QA together. The paper's best retriever reaches 0.644 turn R@5, measured on the harder M variant.
 - **Retrieval is the whole gap.** Whenever every evidence session is in context, QA accuracy is 0.94 for every arm, equal to oracle.
@@ -27,7 +31,7 @@ Filter so far: open Kev-0.8B, zero-shot, run locally on an M5 Pro (MLX). Jev is 
 
 ## What this means
 
-A 0.8B decision model already makes memory retrieval better when paired with a lexical index, at no API cost. It does not yet justify the stronger claim, that typed questions replace similarity search or supply storage policy (supersession fails). The open questions are whether scale (Kev-4B, Jev) closes the flat-filter gap, and whether a cross-encoder reranker of similar size does the same job, which would make the decision model "just a reranker".
+At Jev's scale a decision model replaces the retrieval index outright and resolves superseded facts without a graph, for about a tenth of a cent per query. The small open model only helps as a fusion partner. Still open: whether Kev-4B closes the gap, whether a same-size cross-encoder matches it (making it "just a reranker" at small scale), and whether the cost-saving walks hold at BEAM's 1M-token histories, where reading everything stops being cheap.
 
 ## Reproduce
 
