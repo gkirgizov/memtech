@@ -48,3 +48,4 @@ results/dmm/*--*.jsonl
 data/dmm-cache.sqlite
 results/dmm/s-*.jsonl
 results/dmm/beam-*.jsonl
+results/dmm/need-*.jsonl

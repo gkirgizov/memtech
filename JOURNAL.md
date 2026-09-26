@@ -12,7 +12,9 @@ What we learnt and what we expect to learn next, newest first. Numbers and table
 - The middle ground is where retrieval matters most. With oracle context, accuracy stays ~0.85 from 1 to 9 evidence messages: the answerer can aggregate a handful of facts when it has them. With retrieved context it falls with evidence count: at 100K, Jev drops from 0.83 (one message) to 0.62 (5–9), BM25 from 0.74 to 0.49. So multi-fact questions fail on finding the facts, not on reasoning over them.
 - At 10+ evidence messages even oracle context fails (0.42 at 1M): twenty evidence messages do not fit a 16k-character budget. That band needs condensation (summaries written at storage time), not better retrieval.
 
-**Next.** The cross-encoder control finishing on LongMemEval. More 1M conversations if the block walk's QA equivalence matters (the retrieval equivalence already holds at 3.4× fewer tokens).
+- Cross-encoder control, final (bge-reranker-v2-m3, 0.57B, all 337 LongMemEval test questions): R@5 0.763, +0.148 over BM25 but −0.113 below Jev (CI −0.154 to −0.074). Reranking BM25's top 20: cross-encoder +0.131, Jev +0.166. Kev-4B vs the cross-encoder on the 93 shared questions: +0.054, within noise. So Jev is clearly more than a reranker; a 4B open decision model is roughly a good reranker plus calibrated probabilities (ECE 0.04 vs 0.49).
+
+**Next.** Dense-retriever control (running). More 1M conversations if the block walk's QA equivalence matters (the retrieval equivalence already holds at 3.4× fewer tokens).
 
 ## 2026-09-26 (evening) — BEAM: scale and the cost of reading everything
 
