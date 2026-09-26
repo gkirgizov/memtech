@@ -5,8 +5,10 @@ Budget ceiling: $1000. Mid-case plan: $425–635.
 
 | date | phase | what | provider | resource | hours | $ | run_id(s) |
 |---|---|---|---|---|---|---|---|
+| 2026-09-26 | dmm-d1 | QA answerer selection + test-split QA (oracle, none, bm25, kev rerank10, kev rrf) | Prime Inference | gpt-6-luna, gemini-2.5-flash-lite, gpt-5-mini judge | — | 1.28 | dmm-d1-qa-* |
+| 2026-09-26 | dmm-d1 | Kev-0.8B flat pass + supersession probe, local MLX | Mac (M5 Pro) | — | ~1 | 0.00 | dmm-d1-kev08b-flat-s-turn, dmm-d2-kev08b-supersede |
 
-**Running total: $0**
+**Running total: $1.28**
 
 ## Projected $/run (P1 gate — fill from measured tokens/sec before any P3 launch)
 

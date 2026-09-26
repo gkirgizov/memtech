@@ -1,0 +1,24 @@
+# Journal
+
+What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
+
+## 2026-09-26 — DMM track, day 0–1
+
+**What.** Started the decision-model memory track (report `01-decision-model-memory.md`, decisions D14–D17). Question: can a System One decision model (Jev, or open clones like Kev) asking "is this memory needed for this query?" of every stored item replace embedding retrieval, and can its typed questions supply storage policy?
+
+**What we learnt.**
+- A small decision model cannot be the index. Zero-shot Kev-0.8B scoring every memory ranks far below tuned BM25 (turn R@5 0.41 vs 0.61).
+- It is a strong second opinion. Its mistakes barely overlap with BM25's: rank fusion reaches R@5 0.71 (+0.095) and lifts QA from 0.73 to 0.80, both significant. Letting it rerank only BM25's top 10 reads 5% of the text and still adds +0.056 R@5.
+- Retrieval is the whole problem on LongMemEval. When the evidence is in context, the answerer is at 0.94 in every arm, the same as with oracle context. So retrieval gains pass straight through to QA.
+- Typed judgments fail at 0.8B. Asked which of two dated messages holds the current value, it is right 41% of the time, below chance. Its probabilities are overconfident (ECE 0.21 despite AUROC 0.93).
+- The testbed is trustworthy and cheap. Metrics match LongMemEval's reference code on all 27,000 values checked. Answerer noise is ~2 points (gpt-6-luna). Total spend so far $1.28.
+- Jev needs no TypeSafe invite: OpenRouter serves it at `/api/v1/systemone` with an ordinary key. A full LongMemEval-S pass costs ~$0.57, because the benchmark's retrieval unit is short user turns.
+
+**Gotchas.** Raw per-item score files (~4 MB each) exceed the repo's 2 MB hook, so they stay local under `results/dmm/`; the registry records the exact commands to regenerate them. The paper's whitespace BM25 is a weak control; the tokenized one is +0.11 R@5 stronger, and it is the one we beat. Kev servers of different sizes report the same model name, so the answer cache is namespaced by run name. The first Qwen3.5-4B download stalled at 0 KB/s over HF's Xet transport; `HF_HUB_DISABLE_XET=1` fixed it.
+
+**What the next experiments will tell us.**
+- Kev-4B and Jev over every memory: does scale let the filter stand alone? If yes, a memory with no index works at ~$0.001 per query. If no, the decision model's role is a fusion partner.
+- A same-size cross-encoder reranker as control: if a 0.6B reranker matches Kev's fusion gain, "decision model" adds nothing beyond "reranker", and the novelty must come from typed questions.
+- Supersession with Jev and Kev-4B: is update-correctness a size problem? If they pass, "which fact is current" needs no knowledge graph. If they fail, the graph arm comes back.
+- Need-scored retention: does "will this be needed later?" beat keeping the most recent messages under a storage budget, and does it beat a plain personal-fact detector (which would mean it only spots the benchmark's style)? This is the frozen-model version of the founding report's H4.
+- BEAM at 1M tokens: does session-scan-then-expand keep recall when histories exceed any context window, and do one-time gist costs pay off across its 20 questions per history?

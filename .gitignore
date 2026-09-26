@@ -20,3 +20,30 @@ results/scratch/
 .DS_Store
 .idea/
 .vscode/
+# Lab generated artifacts
+.env
+/AGENTS.md
+/CLAUDE.md
+/CLAUDE.local.md
+/.prime/
+/.agents/skills/
+/.claude/skills/
+/.cursor/skills/
+/.factory/skills/
+/.opencode/skills/
+/.pi/skills/
+/outputs/
+/prime-rl/
+/environments/AGENTS.md
+/environments/*/outputs/
+/environments/*/dist/
+/environments/*/*.egg-info/
+/environments/*/__pycache__/
+
+# DMM: derived files regenerate in seconds from the raw filter runs
+results/dmm/*.log
+results/dmm/qa/
+results/dmm/s-*-bm25-*.jsonl
+results/dmm/*--*.jsonl
+data/dmm-cache.sqlite
+results/dmm/s-*.jsonl

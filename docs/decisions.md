@@ -33,3 +33,18 @@ One line of context each; full rationale in `docs/foundation-plan.md`. Newest la
 - **D13** Report-specific evals (value-weighted recall@budget, update-correctness)
   deferred: confirmed absent from public benchmarks; building them now = benchmark
   invention. Future home: zoology generator interface.
+- **D14** (2026-09-26) DMM track (decision-model memory, `src/memtech/dmm/`): a System One filter
+  (Jev or an open clone speaking its wire format) as the retrieval primitive, tested on
+  LongMemEval-S gold labels before any QA spend. Jev API first, one GPU day last; open filters
+  run locally on the Mac via Kev's MLX backend in the meantime. Plan:
+  `~/.claude/plans/this-is-r-d-project-prancy-clover.md`.
+- **D15** Fixed dev/test split (seeded, stratified by type, 100 dev): every fitted or chosen knob
+  (calibration, packing, thresholds, gist type, answerer) is picked on dev; tables report test.
+  Retrieval metrics use LongMemEval's own unit and filter (user turns; 419 scorable questions),
+  verified identical to its reference code.
+- **D16** The BM25 control is the tokenized/lowercased variant, not the paper's whitespace BM25:
+  it is +0.12 turn R@5 stronger on S, and beating a weak control is not evidence.
+- **D17** QA answerer = gpt-6-luna, chosen on dev by dynamic range: oracle 0.939 vs no-memory
+  0.066, against gemini-2.5-flash-lite's 0.82–0.87 vs 0.071 (its two oracle runs differed by 5
+  points; Luna's two oracle runs disagree on 2 of 98 questions). Judge = gpt-5-mini with LongMemEval's per-type prompts,
+  byte-identical to `evaluate_qa.py`.

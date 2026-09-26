@@ -3,7 +3,9 @@ name = "memtech"
 version = "0.1.0"
 description = "Benchmark infrastructure and baselines for in-loop learned LLM memory (memtech R&D program)"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "verifiers>=0.3.0",
+]
 
 [dependency-groups]
 dev = [
@@ -22,6 +24,12 @@ synth = [
     "tqdm",
     "wandb",   # zoology.config -> zoology.utils imports these at module level
     "pandas",
+]
+# Decision-model memory track (src/memtech/dmm): API-only, runs on the Mac.
+dmm = [
+    "numpy",
+    "httpx>=0.27",
+    "rank-bm25==0.2.2",
 ]
 # Eval harness for T1/T3 (lm-eval) and T4 (kvpress). kvpress is linux-only (flash-attn path).
 eval = [
