@@ -51,6 +51,8 @@ Order: fix measurement first, then the cheap read-path fixes that the analysis s
 | 6 | Live hierarchical routing: session digest → block → message, measured, not simulated; on 500K and 1M held-out | a sublinear read at equal recall | keep if recall@10 within 0.02 of flat at < 1/5 the tokens and a falling cost slope | 1.5 |
 | 7 | Trained need (H4 proper): fit "needed among relevant" on dev hindsight labels (Jev features first, then a Kev-4B LoRA on the GPU day) | crowding needs a learned, query-conditioned selector | keep if evidence share in context rises ≥ 5 points on held-out | 0–5 |
 
+Notes v2 comes after the read-path steps on purpose: perfect note fidelity would recover only about +0.025, while coverage is the larger lever.
+
 Steps 1–4 reuse cached Jev scores for most of their retrieval analysis, so their verdicts on evidence share are free; only QA on the surviving arms costs money. Total ≈ $10–13 on top of the $17 spent.
 
 What no memory design will fix, and should be reported as ceilings: the temporal wording rubric, mislabeled evidence, judge noise on abstention, and the answerer's habit of resolving rather than flagging contradictions.
