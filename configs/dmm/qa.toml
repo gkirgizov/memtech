@@ -1,7 +1,10 @@
 # QA over a memory arm's context. Override per run:
 #   uv run eval @ configs/dmm/qa.toml -m <model> --env.taskset.tasks-file <qa rows> --env.taskset.split test
 model = "openai/gpt-6-luna"
-max_concurrent = 32
+max_concurrent = 12
+
+[env.retries]
+max_retries = 3
 
 [env.taskset]
 id = "longmemeval-dmm"

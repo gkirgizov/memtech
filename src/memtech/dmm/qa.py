@@ -17,6 +17,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from memtech.dmm import data
+from memtech.dmm.need import canon
 from memtech.dmm.run import RESULTS, load_rows
 
 # LongMemEval run_generation.py, chain-of-note + JSON history (their best reading setting).
@@ -29,21 +30,34 @@ PROMPT = (
 REPLY_CAP = 2000  # assistant replies average 1.7k chars and carry little of the user's facts
 
 
-def _session_block(date: str, turns: Sequence[data.Item]) -> str:
-    msgs = []
-    for t in turns:
-        msgs.append({"role": "user", "content": t.text})
-        if t.reply:
-            msgs.append({"role": "assistant", "content": t.reply[:REPLY_CAP]})
-    return f"\n### Session Date: {date}\nSession Content:\n{json.dumps(msgs)}\n"
+def _session_block(date: str, msgs: Sequence[tuple[str, str]]) -> str:
+    out = []
+    for text, reply in msgs:
+        out.append({"role": "user", "content": text})
+        if reply:
+            out.append({"role": "assistant", "content": reply})
+    return f"\n### Session Date: {date}\nSession Content:\n{json.dumps(out)}\n"
 
 
-def context(q: data.Question, ranked_ids: Sequence[str], budget: int) -> tuple[str, list[str]]:
+def context(
+    q: data.Question,
+    ranked_ids: Sequence[str],
+    budget: int,
+    reply_cap: int = REPLY_CAP,
+    notes: dict[str, str] | None = None,
+) -> tuple[str, list[str]]:
+    """Notes, when given, stand in for the user message (keyed by canonical message id)."""
     by_id = {t.id: t for t in q.turns}
+    shown = {}
+    for t in q.turns:
+        text = notes.get(canon(t.id), t.text) if notes is not None else t.text
+        shown[t.id] = (text, t.reply[:reply_cap])
     chosen, used = [], 0
     for i in ranked_ids:
         t = by_id[i]
-        cost = len(t.text) + min(len(t.reply), REPLY_CAP) + 40
+        if not shown[i][0]:
+            continue
+        cost = len(shown[i][0]) + len(shown[i][1]) + 40
         if used + cost > budget:
             if not chosen:
                 continue
@@ -54,12 +68,24 @@ def context(q: data.Question, ranked_ids: Sequence[str], budget: int) -> tuple[s
     groups: dict[str, list[data.Item]] = defaultdict(list)
     for t in sorted(chosen, key=lambda t: (order[t.session_id], int(t.id.rsplit("_", 1)[1]))):
         groups[t.session_id].append(t)
-    blocks = [_session_block(ts[0].date, ts) for ts in groups.values()]
+    blocks = [_session_block(ts[0].date, [shown[t.id] for t in ts]) for ts in groups.values()]
     return "".join(blocks), [t.id for t in chosen]
 
 
-def build(source: str, budget: int, variant: str = "s") -> Path:
+def build(
+    source: str,
+    budget: int,
+    variant: str = "s",
+    reply_cap: int = REPLY_CAP,
+    notes_path: Path | None = None,
+) -> Path:
     qs = data.load(variant)
+    notes = None
+    if notes_path:
+        notes = {}
+        for line in notes_path.read_text().splitlines():
+            r = json.loads(line)
+            notes[r["id"]] = r["note"]
     assign = data.split(qs)
     if source in ("oracle", "none"):
         ranked = {
@@ -74,13 +100,19 @@ def build(source: str, budget: int, variant: str = "s") -> Path:
         rows = load_rows(Path(source))
         ranked = {r["qid"]: sorted(r["scores"], key=lambda i: -r["scores"][i]) for r in rows}
         name = Path(source).stem
+    if reply_cap != REPLY_CAP:
+        name += f"--r{reply_cap}"
+    if notes_path:
+        name += "--xnotes" if notes_path.name.startswith("notes3") else "--notes"
     out = RESULTS / "qa" / f"{name}--b{budget}.jsonl"
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w") as fh:
         for q in qs:
             if q.qid not in ranked:
                 continue
-            ctx, used = context(q, ranked[q.qid], budget) if ranked[q.qid] else ("", [])
+            ctx, used = (
+                context(q, ranked[q.qid], budget, reply_cap, notes) if ranked[q.qid] else ("", [])
+            )
             gold = {t.id for t in q.turns if t.gold}
             gold_sessions = {t.session_id for t in q.turns if t.gold}
             fh.write(
@@ -224,13 +256,15 @@ def main(argv: Sequence[str] | None = None) -> None:
     b.add_argument("source", help="retrieval jsonl, or 'oracle' / 'none'")
     b.add_argument("--budget", type=int, default=16000, help="context chars")
     b.add_argument("--variant", default="s")
+    b.add_argument("--reply-cap", type=int, default=REPLY_CAP, help="assistant reply chars")
+    b.add_argument("--notes", type=Path, help="notes jsonl standing in for user messages")
     sm = sub.add_parser("summary", help="accuracy table over eval output dirs")
     sm.add_argument("run_dirs", nargs="+", type=Path)
     sm.add_argument("--ref", type=Path, help="run dir to pair against")
     sm.add_argument("--by-evidence", action="store_true")
     a = ap.parse_args(argv)
     if a.cmd == "build":
-        print(build(a.source, a.budget, a.variant))
+        print(build(a.source, a.budget, a.variant, a.reply_cap, a.notes))
     else:
         print(by_evidence(a.run_dirs) if a.by_evidence else summary(a.run_dirs, a.ref))
 
