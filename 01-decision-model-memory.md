@@ -57,9 +57,24 @@ Evidence averages 6.3 messages per question at 1M, so "all evidence in the top 5
 
 Accuracy by number of evidence messages (100K): oracle 0.88 / 0.78 / 0.84 / 0.86 for 1 / 2 / 3–4 / 5–9; Jev 0.83 / 0.72 / 0.77 / 0.62; BM25 0.74 / 0.69 / 0.66 / 0.49. At 1M with 10+ evidence messages even oracle context scores 0.42: the evidence exceeds the context budget.
 
+### Multi-fact questions: budget, condensation, second pass, timeline (BEAM QA)
+
+| Tier | Context | Accuracy | 3+ evidence Δ vs raw 16k | 10+ evidence |
+|---|---|---|---|---|
+| 100K | raw 8k / 16k / 32k / 64k | 0.680 / 0.755 / 0.779 / 0.776 | 32k: +0.075 [+0.030, +0.120] (3–9) | — |
+| 100K | message notes, 16k | 0.762 | +0.027 [−0.024, +0.077] (3–9) | — |
+| 100K | exchange notes, 16k | 0.757 | +0.055 [+0.009, +0.106] (3–9) | — |
+| 100K | oracle without replies, 16k | 0.824 (vs 0.843 with) | — | — |
+| 1M, 5 conv | raw 16k / 32k | 0.674 / 0.722 | — | 0.23 / 0.29 |
+| 1M | message notes, 16k | 0.739 | +0.168 [+0.069, +0.269] | 0.51 |
+| 1M | session timeline + raw, 32k | 0.726 | — | 0.47 |
+| 1M | oracle, 16k / 64k | 0.792 / 0.829 | — | 0.42 / 0.66 |
+
+Evidence-conditioned second pass (top-5 found messages in the state, ranks 6–100 rescored, 100K): AUROC among the rescored 0.69 vs 0.70 flat; killed.
+
 ## What this means
 
-At Jev's scale a decision model replaces the retrieval index outright and resolves superseded facts without a graph, for about a tenth of a cent per query. The small open model only helps as a fusion partner. Still open: whether Kev-4B closes the gap, whether a same-size cross-encoder matches it (making it "just a reranker" at small scale), and whether the cost-saving walks hold at BEAM's 1M-token histories, where reading everything stops being cheap.
+At Jev's scale a decision model replaces the retrieval index outright and resolves superseded facts without a graph, for about a tenth of a cent per query. The small open model only helps as a fusion partner. On multi-fact questions the lever is storage-time condensation: a Jev index over short notes lifts the 1M 10+ band from 0.23 to 0.51 at the same budget, while a smarter read (second pass) or a query-free summary (timeline) adds nothing. The remaining gap to oracle is ranking among same-topic items, the target for a trained, query-conditioned need signal.
 
 ## Reproduce
 

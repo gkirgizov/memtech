@@ -2,6 +2,20 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-09-27 (night) — Multi-fact questions: condensation is the lever, not a smarter read
+
+**What.** Tested the four hypotheses for why questions with several evidence messages fail, on BEAM with the same answerer, judge and rubric. Spend ≈ $8.60, of which $3.30 inside the final $4 cap.
+
+**What we learnt.**
+- (A) The context budget binds, then stops mattering. At 100K, raw retrieved context goes 0.680 / 0.755 / 0.779 / 0.776 at 8k / 16k / 32k / 64k characters. Questions with 3–9 evidence messages gain +0.075 from 16k to 32k and nothing after; they stall at ~0.70 while oracle context reaches 0.86. At 1M, 32k gives +0.048.
+- Assistant replies are 86% of the context and carry 23% of BEAM's evidence. Dropping them is worth only 2 points at oracle level (0.824 vs 0.843), and it lets 2–3× more messages in.
+- (B) Notes written at storage time buy density, and pay more as history grows. At 100K, exchange notes (user message and reply condensed together) at 16k add +0.055 on 3–9 evidence (CI +0.009 to +0.106), about what doubling the raw budget buys, with a small, insignificant cost on 1–2-evidence questions. At 1M, plain message notes at 16k beat raw 16k by +0.17 on 3+ evidence and lift the 10+ band from 0.23 to 0.51, above raw context at twice the budget (+0.22).
+- (C) An evidence-conditioned second pass does not help. With the top-5 found messages in the state, Jev separates the remaining evidence no better than before (AUROC 0.69 vs 0.70 among ranks 6–100). Missed evidence is on-topic but buried among dozens of same-topic messages; knowing what was found does not tell the filter which of them the question wants. Averaging two passes helps single facts (sampling noise), nothing else.
+- (D) A query-free compressed log does not beat query-conditioned retrieval over notes. A timeline of session digests (~22k characters for the whole 1M conversation) plus top raw messages at 32k scores 0.726, level with raw 32k; its 10+ band (0.47) is below retrieved notes at half the budget (0.51). Block digests (one per 10 exchanges) rank poorly for scattered evidence: the top 32 of 84 cover 60% of it.
+- Oracle context at 64k on 1M reaches 0.66 on 10+ (0.42 at 16k): the widest questions are budget-bound even with perfect retrieval.
+
+**What it means for the program.** Storage-time condensation is the organ with measured value at scale: a Jev index over condensed items is the best read path we have for multi-fact questions. The rest of the gap to oracle is ranking among same-topic items, which neither a second read pass nor a query-free summary closes. That points at a trained, query-conditioned need signal (H4 proper): the runs above give hindsight labels of which relevant items a question actually needed.
+
 ## 2026-09-27 — BEAM QA: where retrieval gains turn into answers
 
 **What.** QA on BEAM with its own rubric judge (gpt-4.1-mini, the official per-item prompt verbatim) for oracle, BM25, Jev, and the 1M block walk. Answerer gpt-6-luna, 16k-character context, as on LongMemEval. Spend ≈ $3.70.
