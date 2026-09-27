@@ -74,7 +74,7 @@ Evidence-conditioned second pass (top-5 found messages in the state, ranks 6–1
 
 ## What this means
 
-At Jev's scale a decision model replaces the retrieval index outright and resolves superseded facts without a graph, for about a tenth of a cent per query. The small open model only helps as a fusion partner. On multi-fact questions the lever is storage-time condensation: a Jev index over short notes lifts the 1M 10+ band from 0.23 to 0.51 at the same budget, while a smarter read (second pass) or a query-free summary (timeline) adds nothing. The remaining gap to oracle is ranking among same-topic items, the target for a trained, query-conditioned need signal.
+At Jev's scale a decision model replaces the retrieval index outright and resolves superseded facts without a graph, for about a tenth of a cent per query. The small open model only helps as a fusion partner. On multi-fact questions the lever is storage-time condensation: a Jev index over short notes lifts the 1M 10+ band from 0.23 to 0.51 at the same budget, while a smarter read (second pass) adds nothing; the query-free timeline test is inconclusive (truncated digests). Failure analysis and plan v2: `02-dmm-failure-analysis.md`. The remaining gap to oracle is ranking among same-topic items, the target for a trained, query-conditioned need signal.
 
 ## Reproduce
 
