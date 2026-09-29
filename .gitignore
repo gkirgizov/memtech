@@ -49,3 +49,8 @@ data/dmm-cache.sqlite
 results/dmm/s-*.jsonl
 results/dmm/beam-*.jsonl
 results/dmm/need-*.jsonl
+# Storage-time artifacts (notes, digests, gists, rule flags): paid to build, too large for git
+results/dmm/notes*.jsonl
+results/dmm/*digests-*.jsonl
+results/dmm/gists*.jsonl
+results/dmm/rules-*.jsonl

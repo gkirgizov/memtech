@@ -45,13 +45,17 @@ def context(
     budget: int,
     reply_cap: int = REPLY_CAP,
     notes: dict[str, str] | None = None,
+    raw_top: int = 0,
 ) -> tuple[str, list[str]]:
-    """Notes, when given, stand in for the user message (keyed by canonical message id)."""
+    """Notes, when given, stand in for the user message (keyed by canonical message id), except
+    for the `raw_top` best-ranked messages, which keep their raw text and reply."""
     by_id = {t.id: t for t in q.turns}
     shown = {}
     for t in q.turns:
         text = notes.get(canon(t.id), t.text) if notes is not None else t.text
         shown[t.id] = (text, t.reply[:reply_cap])
+    for i in ranked_ids[:raw_top]:
+        shown[i] = (by_id[i].text, by_id[i].reply[:REPLY_CAP])
     chosen, used = [], 0
     for i in ranked_ids:
         t = by_id[i]

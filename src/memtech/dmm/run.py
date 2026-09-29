@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import dataclasses
 import json
 import statistics
 import sys
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
+from functools import cache
 from pathlib import Path
 
 import httpx
@@ -62,9 +64,30 @@ def blocks(q: data.Question, k: int = BLOCK) -> list[tuple[data.Item, list[str]]
     return out
 
 
-def items_of(q: data.Question, gran: str) -> tuple[data.Item, ...]:
+REPLY_HEAD = 600  # chars of the assistant reply an exchange item shows the filter
+TURN_LEVEL = ("turn", "exchange", "xnote", "xnote2")  # one item per user message, ids unchanged
+NOTE_KIND = {"xnote": "notes3", "xnote2": "notes4"}
+
+
+@cache
+def _exchange_notes(variant: str, kind: str) -> dict[str, str]:
+    path = RESULTS / f"{kind}-{variant}-gemini-2.5-flash-lite.jsonl"
+    return {r["id"]: r["note"] for r in load_rows(path)}
+
+
+def items_of(q: data.Question, gran: str, variant: str = "") -> tuple[data.Item, ...]:
     if gran == "turn":
         return q.turns
+    if gran == "exchange":
+        head = "\n\n[The assistant replied:] "
+        return tuple(
+            dataclasses.replace(t, text=f"{t.text}{head}{t.reply[:REPLY_HEAD]}") for t in q.turns
+        )
+    if gran in NOTE_KIND:
+        from memtech.dmm.need import canon  # need imports this module
+
+        notes = _exchange_notes(variant, NOTE_KIND[gran])
+        return tuple(dataclasses.replace(t, text=notes[canon(t.id)]) for t in q.turns)
     if gran == "block":
         return tuple(b for b, _ in blocks(q))
     return q.sessions
@@ -98,7 +121,7 @@ async def run(
 
     async def one(q: data.Question) -> None:
         nonlocal n_done
-        items = items_of(q, gran)
+        items = items_of(q, gran, variant)
         async with sem:
             t0 = time.perf_counter()
             try:
@@ -116,7 +139,7 @@ async def run(
             "scorable": q.scorable,
             "gran": gran,
             "is_prob": s.is_prob,
-            "metrics": metrics.all_metrics(ranked, [it.id for it in items], gran == "turn"),
+            "metrics": metrics.all_metrics(ranked, [it.id for it in items], gran in TURN_LEVEL),
             "scores": {items[i].id: round(s.scores[i], 5) for i in range(len(items))},
             "n_items": len(items),
             "tokens": s.tokens,
@@ -163,7 +186,7 @@ def summarize(paths: Sequence[Path], split: str | None = "test", ref: Path | Non
         gran = rows[0]["gran"]
         cells = [p.stem, str(len(rows))]
         for level, m in HEADLINE:
-            if gran != "turn" and level == "turn":
+            if gran not in TURN_LEVEL and level == "turn":
                 cells.append("—")
                 continue
             vals = [r["metrics"][level][m] for r in rows]
@@ -247,7 +270,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     f.add_argument("--max-chars", type=int, default=80_000, help="item text per request")
     f.add_argument("--item-chars", type=int, default=6000, help="truncate each item (head gist)")
     f.add_argument("--variant", default="s")
-    f.add_argument("--gran", default="turn", choices=["turn", "session", "block"])
+    f.add_argument("--gran", default="turn", choices=["turn", "session", "block", *TURN_LEVEL[1:]])
     f.add_argument("--split", default="all", help="dev | test | all")
     f.add_argument("--limit", type=int, help="first N questions of the chosen split")
     f.add_argument("--concurrency", type=int, default=4, help="questions in flight")

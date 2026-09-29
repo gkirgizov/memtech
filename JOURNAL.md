@@ -2,6 +2,20 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-09-30 — Plan v2, steps 2–7 offline; routing verified live
+
+**What.** Held-out set: BEAM-1M conversations 6–15 (200 questions), used only to confirm. Read-path steps 2–5 judged offline on what reaches the answerer's context (no QA). Notes v2 and hierarchical routing built and checked on small samples first. Spend ≈ $5.40, all OpenRouter; the credit ran out during the last run (116 of 200 held-out questions routed).
+
+**What we learnt.**
+- (2) Calibrated context: a gate works, adaptive size does not. Empty context when Jev's top score is below 0.3 gives abstention questions no context half the time on held-out, at unchanged coverage (0.386 vs 0.386) and 0.6% false-empty. A threshold instead of a fixed budget buys nothing at equal context size (0.655 vs 0.657 coverage).
+- (3) Reading the reply does not rescue reply-only evidence (recall@10 0.35 → 0.30–0.35). Condensed items rank better overall: exchange notes as index items +0.065 evidence share in the top 10.
+- (4) The standing-rules slot works. One write-time Jev question per message ("is this a lasting instruction or preference?") and a 2k-character always-on slot raise instruction and preference evidence in context from 0.59 to 0.92 (dev 100K) and 0.21 to 0.61 (held-out 1M). Cost $0.10 for 17.5k messages.
+- (5) Typed supersession and contradiction checks are not reliable on BEAM. Picking the current value among up to 10 candidates: 54%. Pairwise "does the later message update the earlier?": AUROC 0.78 dev, 0.61 held-out. Pairwise conflict: 0.76 at 100K, worse at 1M, where contradiction labels have many non-conflicting copies. The 94% on LongMemEval was a two-message, earlier/later-labelled task.
+- (6) Notes v2 keep what the audit found missing (negations, dates bound to events, code values, assistant hypotheticals marked) and are never cut off. On an answer-fact proxy all note formats beat raw and sit near oracle; v2 ties message notes, trading density for fidelity. As index items v2 ranks like v1 at depth 30.
+- (7) Routing: raw message heads beat LLM gists as block summaries. Block walk live (blocks of 10 message openings, expand blocks with P ≥ 0.4, at least 8): dev 1M recall level with flat (top 30 −0.013 [−0.063, +0.040]) at 0.39× the tokens; held-out −0.038 [−0.095, +0.016] at 0.65×. LLM gists cost more tokens and lose recall when clipped; session gists separate sessions only at AUROC 0.70, so the session level (the truly sublinear one) does not work yet.
+
+**Next.** Needs OpenRouter credit. Finish held-out routing (84 questions, ≈ $0.25); QA on the combined read path (gate + rules slot + routing + notes v2 context) against raw 16k on dev and held-out; a session-level representation that separates sessions (heads of heads, or trained).
+
 ## 2026-09-28 — Failure analysis: what actually breaks, and plan v2
 
 **What.** Five read-only analyses of every BEAM run (retrieval ranks of all evidence, failing answers and judge verdicts read by hand, note fidelity rated twice, per-ability map, system limits); key numbers re-derived. Written up in `02-dmm-failure-analysis.md`. No spend.

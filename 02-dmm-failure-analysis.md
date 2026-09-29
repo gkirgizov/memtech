@@ -56,3 +56,13 @@ Notes v2 comes after the read-path steps on purpose: perfect note fidelity would
 Steps 1–4 reuse cached Jev scores for most of their retrieval analysis, so their verdicts on evidence share are free; only QA on the surviving arms costs money. Total ≈ $10–13 on top of the $17 spent.
 
 What no memory design will fix, and should be reported as ceilings: the temporal wording rubric, mislabeled evidence, judge noise on abstention, and the answerer's habit of resolving rather than flagging contradictions.
+
+## Status (2026-09-30)
+
+Offline verdicts on dev, confirmed on held-out BEAM-1M conversations 6–15:
+- Gate on Jev's top score: keep (abstention gets empty context, coverage unchanged). Adaptive context size: no gain.
+- Reply-aware index: hypothesis fails; condensed items as index items do help (+0.065 top 10).
+- Standing-rules slot: keep (instruction and preference evidence in context 0.21 → 0.61 held-out).
+- Typed supersession and contradiction checks: not reliable on BEAM (AUROC 0.61–0.78).
+- Notes v2: keep as the context format (fixes audited losses; ties v1 on the proxy).
+- Routing: two-level block walk over message heads, live: recall parity at 0.39× (dev) and 0.65× (held-out, not significant −0.04) the tokens. Session level not yet working.
