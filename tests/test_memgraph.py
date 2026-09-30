@@ -3,7 +3,7 @@ import asyncio
 import pytest
 
 from memtech.dmm import data
-from memtech.memgraph import build, walk
+from memtech.memgraph import arrays, build, walk
 from memtech.memgraph.store import Graph
 
 
@@ -57,9 +57,9 @@ LEDGER = [
 RULES = [{"id": "c1s0_5", "rule": 0.9}]
 
 
-def _graph() -> tuple[Graph, data.Question]:
+def _graph(xp=None) -> tuple[Graph, data.Question]:
     q = _question()
-    return build.build("none", "c1", q, LEDGER, RULES), q
+    return build.build("none", "c1", q, LEDGER, RULES, xp), q
 
 
 class Stub:
@@ -75,8 +75,9 @@ class Stub:
         return {m: float("Lisbon" in g.item[m]) for m in g.of_kind("message")}
 
 
-def test_structure():
-    g, q = _graph()
+@pytest.mark.parametrize("xp", [arrays.Numpy(), arrays.Torch()])
+def test_structure(xp):
+    g, q = _graph(xp)
     assert len(g.of_kind("session")) == 2 and len(g.of_kind("block")) == 4
     assert len(g.of_kind("message")) == 24 and len(g.of_kind("thread")) == 2
     s1 = g.index["c1s1"]

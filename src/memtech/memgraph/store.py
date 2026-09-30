@@ -1,4 +1,4 @@
-"""Nodes, edges and payloads. Arrays come from an array namespace so the backend can change."""
+"""Nodes, edges and payloads. Integer arrays go through `arrays` so the device can change."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-import numpy as np
+from . import arrays
 
 KINDS = ("message", "block", "session", "thread")
 EDGES = ("child", "provenance")  # session→block→message; thread→block
@@ -30,7 +30,7 @@ class Thread:
 class Adjacency:
     """Append-only edge list with a CSR view rebuilt lazily after appends."""
 
-    def __init__(self, xp: Any):
+    def __init__(self, xp: arrays.Torch | arrays.Numpy):
         self.xp = xp
         self._src: list[int] = []
         self._dst: list[int] = []
@@ -44,29 +44,25 @@ class Adjacency:
     def csr(self, n: int) -> tuple[Any, Any]:
         if self._csr is None:
             xp = self.xp
-            src = xp.asarray(self._src, dtype=xp.int64)
-            dst = xp.asarray(self._dst, dtype=xp.int64)
-            order = xp.argsort(src, stable=True)
-            counts = xp.zeros(n, dtype=xp.int64)
-            if len(self._src):
-                counts = xp.bincount(src, minlength=n)
-            indptr = xp.concatenate([xp.zeros(1, dtype=xp.int64), xp.cumsum(counts)])
-            self._csr = (indptr, dst[order])
+            src, dst = xp.ints(self._src), xp.ints(self._dst)
+            counts = xp.bincount(src, n) if self._src else xp.zeros(n)
+            indptr = xp.cat([xp.zeros(1), xp.cumsum(counts)])
+            self._csr = (indptr, dst[xp.argsort(src)])
         return self._csr
 
     def children(self, frontier: Iterable[int], n: int) -> list[int]:
         indptr, indices = self.csr(n)
-        xp = self.xp
-        f = xp.asarray(sorted(set(frontier)), dtype=xp.int64)
-        if len(f) == 0:
+        rows = sorted(set(frontier))
+        if not rows:
             return []
-        parts = [indices[int(indptr[i]) : int(indptr[i + 1])] for i in f.tolist()]
-        return xp.unique(xp.concatenate(parts)).tolist() if parts else []
+        bounds = indptr.tolist()
+        parts = [indices[bounds[i] : bounds[i + 1]] for i in rows]
+        return self.xp.unique(self.xp.cat(parts)).tolist()
 
 
 @dataclass
 class Graph:
-    xp: Any = np
+    xp: arrays.Torch | arrays.Numpy = field(default_factory=arrays.default)
     ids: list[str] = field(default_factory=list)
     index: dict[str, int] = field(default_factory=dict)
     kind: list[str] = field(default_factory=list)
@@ -116,11 +112,8 @@ class Graph:
 
     def parent_of(self) -> dict[int, int]:
         indptr, indices = self.edges["child"].csr(len(self))
-        out = {}
-        for s in range(len(self)):
-            for c in indices[int(indptr[s]) : int(indptr[s + 1])].tolist():
-                out[c] = s
-        return out
+        bounds, kids = indptr.tolist(), indices.tolist()
+        return {c: s for s in range(len(self)) for c in kids[bounds[s] : bounds[s + 1]]}
 
     def messages(self, nodes: Sequence[int]) -> list[Message]:
         return [self.payload[i] for i in nodes if isinstance(self.payload.get(i), Message)]

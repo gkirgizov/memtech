@@ -36,8 +36,10 @@ def block_id(key: str) -> str:
     return f"block:{key}"
 
 
-def build(variant: str, conv: str, q: data.Question, ledger_rows=None, rule_rows=None) -> Graph:
-    g = Graph()
+def build(
+    variant: str, conv: str, q: data.Question, ledger_rows=None, rule_rows=None, xp=None
+) -> Graph:
+    g = Graph(xp) if xp is not None else Graph()
     by_session: dict[str, list[data.Item]] = defaultdict(list)
     for t in q.turns:
         by_session[canon(t.session_id)].append(t)

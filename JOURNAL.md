@@ -12,6 +12,7 @@ What we learnt and what we expect to learn next, newest first. Numbers and table
 - Threads, where scored, put +0.26 / +0.35 of aggregation evidence blocks into the context at 0.3–0.5× tokens. Their raw-message coverage stays near zero, as it must.
 - Knob sweep (dev-chosen): open 20% of sessions, BM25 top-20, at least 4 blocks, block P ≥ 0.5. The rules slot is worth ≈ +0.08 pooled single-fact coverage in every arm, flat included.
 - Block nodes must not share ids with their first message: a silent collision turned blocks into messages on the first run; caught by the unit test.
+- Backend survey (`docs/graph-backends.md`, 83 sources, ops tested on the Mac): no GPU graph framework fits (Linux-only, no cheap appends, or no Python); torch tensors for structure with text on the host is the one layout that runs on every target and hosts the scorer. Lazy BM25 in torch over append-only postings is the GPU lexical path. MPS is not a target. The store's integer ops now go through a torch-or-numpy adapter; both backends pass the same tests.
 
 **Next (needs approval, ≈ $3.3).** Thread scores for single-fact questions ($0.09); store-enforced attachment on three conversations ($0.2) to see whether the growth slope bends; QA confirmation on held-out, graph vs flat (≈ $2.5 on Prime); LoCoMo transfer of the read path ($0.2). Then BEAM-10M with the constant-cost path, and hubs if attachment alone does not form them.
 
