@@ -74,6 +74,39 @@ class LongMemEvalJudge(vf.Judge[bool]):
         return "yes" in response.text.lower()  # LongMemEval's rule
 
 
+# LoCoMo is scored as in Jev-Mem (arXiv 2609.23986), with its own code: a continuous 0-1 LLM judge
+# for categories 1-4; adversarial questions (5) get full credit iff the answer says "unknown".
+_JEVMEM = Path(__file__).resolve().parents[2] / "data" / "vendor" / "jev-mem"
+FLOAT = re.compile(r'"score"\s*:\s*([01](?:\.\d+)?)')
+
+
+def _jevmem():
+    import sys
+
+    if str(_JEVMEM) not in sys.path:
+        sys.path.insert(0, str(_JEVMEM))
+    from memory.answer_formatter import AnswerFormatter
+    from memory.llm_judge import ACCURACY_PROMPT, LLMJudge
+
+    return AnswerFormatter(), ACCURACY_PROMPT, LLMJudge()
+
+
+class LocomoJudge(vf.Judge[float]):
+    def build_messages(self, *, question: str, answer: str, response: str) -> vf.Messages:
+        _, prompt, _ = _jevmem()
+        system = (
+            "You are an expert grader that scores answers on a continuous scale from 0.0 to 1.0."
+        )
+        user = prompt.format(question=question, gold_answer=answer, generated_answer=response)
+        return [vf.SystemMessage(content=system), vf.UserMessage(content=user)]
+
+    def parse(self, response: vf.JudgeResponse[float]) -> float:
+        m = FLOAT.search(response.text)
+        if m is None:
+            raise ValueError(f"no score in judge reply: {response.text[:200]!r}")
+        return max(0.0, min(1.0, float(m.group(1))))
+
+
 class QAData(vf.TaskData):
     qid: str
     qtype: str
@@ -86,17 +119,31 @@ class QAData(vf.TaskData):
     evidence_turns_in_context: float | None = None
     n_evidence: int = 0
     rubric: list[str] = []
+    category: int = 0  # LoCoMo category
+    protocol: str = ""  # LoCoMo: jevmem | clean
 
 
 class QATaskConfig(vf.TaskConfig):
     judge: vf.JudgeConfig = vf.JudgeConfig(model="openai/gpt-5-mini")
     beam_judge: vf.JudgeConfig = vf.JudgeConfig(model="openai/gpt-4.1-mini")  # BEAM's judge
+    locomo_judge: vf.JudgeConfig = vf.JudgeConfig(model="openai/gpt-4o-mini")  # Jev-Mem's judge
 
 
 class QATask(vf.Task[QAData, vf.State, QATaskConfig]):
     @vf.reward
     async def correct(self, trace: vf.Trace) -> float:
         d = self.data
+        if d.protocol:  # LoCoMo, scored with Jev-Mem's code
+            fmt, _, rule = _jevmem()
+            answer = fmt.extract_answer(trace.last_reply or "", d.question)
+            if d.protocol == "jevmem":
+                answer = fmt.validate_adversarial_answer(d.question, answer, d.category)
+            if d.category == 5:
+                return float(rule._is_unanswerable(answer))
+            result = await LocomoJudge(self.config.locomo_judge).evaluate(
+                trace=trace, question=d.question, answer=d.answer, response=answer
+            )
+            return result.parsed
         if d.rubric:  # BEAM: mean of per-item 0 / 0.5 / 1 scores
             judge = BeamItemJudge(self.config.beam_judge)
             scores = [

@@ -54,3 +54,5 @@ results/dmm/notes*.jsonl
 results/dmm/*digests-*.jsonl
 results/dmm/gists*.jsonl
 results/dmm/rules-*.jsonl
+results/dmm/ledger-*.jsonl
+results/dmm/locomo-*.jsonl

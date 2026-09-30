@@ -81,6 +81,11 @@ def _items(raw: dict) -> tuple[tuple[Item, ...], tuple[Item, ...]]:
 @cache
 def load(variant: str = "s") -> tuple[Question, ...]:
     """LongMemEval `oracle|s|m`, or BEAM `beam-<tier>[:<n conversations>]`, e.g. `beam-1m:5`."""
+    if variant.startswith("locomo"):
+        from memtech.dmm import locomo
+
+        _, _, n = variant.partition(":")
+        return locomo.load(int(n) if n else None)
     if variant.startswith("beam-"):
         from memtech.dmm import beam
 

@@ -1543,6 +1543,7 @@ dmm = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "rank-bm25" },
+    { name = "scikit-learn" },
 ]
 dmm-local = [
     { name = "sentence-transformers" },
@@ -1580,6 +1581,7 @@ dmm = [
     { name = "httpx", specifier = ">=0.27" },
     { name = "numpy" },
     { name = "rank-bm25", specifier = "==0.2.2" },
+    { name = "scikit-learn", specifier = ">=1.5" },
 ]
 dmm-local = [
     { name = "sentence-transformers", specifier = ">=5" },

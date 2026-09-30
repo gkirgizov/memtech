@@ -40,6 +40,7 @@ Scorer = Callable[[data.Question, Sequence[data.Item]], Awaitable[Scored]]
 
 BLOCK = 10  # messages per block; BEAM-1M sessions hold ~84 user messages
 HEAD = 150  # chars of each message a block shows, so a block scan reads a fraction of the log
+SESSION_HEAD = 60  # chars of each message a session item shows
 
 
 def blocks(q: data.Question, k: int = BLOCK) -> list[tuple[data.Item, list[str]]]:
@@ -82,6 +83,14 @@ def items_of(q: data.Question, gran: str, variant: str = "") -> tuple[data.Item,
         head = "\n\n[The assistant replied:] "
         return tuple(
             dataclasses.replace(t, text=f"{t.text}{head}{t.reply[:REPLY_HEAD]}") for t in q.turns
+        )
+    if gran == "shead":
+        by_session: dict[str, list[data.Item]] = {}
+        for t in q.turns:
+            by_session.setdefault(t.session_id, []).append(t)
+        return tuple(
+            data.Item(sid, sid, "\n".join(f"- {t.text[:SESSION_HEAD]}" for t in ts), ts[0].date)
+            for sid, ts in by_session.items()
         )
     if gran in NOTE_KIND:
         from memtech.dmm.need import canon  # need imports this module
@@ -270,7 +279,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     f.add_argument("--max-chars", type=int, default=80_000, help="item text per request")
     f.add_argument("--item-chars", type=int, default=6000, help="truncate each item (head gist)")
     f.add_argument("--variant", default="s")
-    f.add_argument("--gran", default="turn", choices=["turn", "session", "block", *TURN_LEVEL[1:]])
+    f.add_argument(
+        "--gran", default="turn", choices=["turn", "session", "shead", "block", *TURN_LEVEL[1:]]
+    )
     f.add_argument("--split", default="all", help="dev | test | all")
     f.add_argument("--limit", type=int, help="first N questions of the chosen split")
     f.add_argument("--concurrency", type=int, default=4, help="questions in flight")

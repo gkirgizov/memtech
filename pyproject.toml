@@ -30,6 +30,7 @@ dmm = [
     "numpy",
     "httpx>=0.27",
     "rank-bm25==0.2.2",
+    "scikit-learn>=1.5",  # trained reranker over filter features
 ]
 # DMM local neural controls (dense retriever, cross-encoder) on MPS/CUDA.
 dmm-local = [

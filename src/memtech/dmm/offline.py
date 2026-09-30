@@ -20,7 +20,9 @@ SETS = {
     "dev-100k": ("beam-100k", lambda c: True),
     "dev-1m": ("beam-1m:15", lambda c: c <= 5),
     "test-1m": ("beam-1m:15", lambda c: c > 5),
+    "locomo": ("locomo", lambda c: True),
 }
+AGGREGATION = ("event_ordering", "summarization")
 
 
 def origins(variant: str) -> dict[str, dict[str, str]]:
@@ -139,13 +141,53 @@ def fidelity(name: str, budget: int = 16000) -> str:
     return "\n".join(lines)
 
 
+def compare_runs(name: str, runs: Sequence[str], budgets=(16000, 32000)) -> str:
+    """Evidence share in top-k and in the context, paired against the first run, per group."""
+    from memtech.dmm import metrics
+
+    per = {r: dict((q.qid, (q, s)) for q, s in questions(name, r)) for r in runs}
+    shared = sorted(set.intersection(*(set(v) for v in per.values())))
+    cols = ["top10", "top30", *(f"ctx{b // 1000}k" for b in budgets)]
+    lines = [f"{name} | group | run | n | " + " | ".join(cols)]
+    lines.append(" | ".join("---" for _ in range(len(cols) + 4)))
+    for group in ("single-fact", "aggregation", "all"):
+        vals: dict[str, dict[str, list[float]]] = {r: defaultdict(list) for r in runs}
+        for qid in shared:
+            q = per[runs[0]][qid][0]
+            gold = {t.id for t in q.turns if t.gold}
+            agg = q.qtype in AGGREGATION
+            if not gold or (group == "single-fact" and agg) or (group == "aggregation" and not agg):
+                continue
+            for r in runs:
+                s = per[r][qid][1]
+                ranked = sorted(s, key=lambda i: -s[i])
+                vals[r]["top10"].append(len(gold & set(ranked[:10])) / len(gold))
+                vals[r]["top30"].append(len(gold & set(ranked[:30])) / len(gold))
+                for b in budgets:
+                    used = set(qa.context(q, ranked, b)[1])
+                    vals[r][f"ctx{b // 1000}k"].append(len(gold & used) / len(gold))
+        if not vals[runs[0]]["top10"]:
+            continue
+        for r in runs:
+            cells = []
+            for c in cols:
+                v, ref = vals[r][c], vals[runs[0]][c]
+                if r == runs[0]:
+                    cells.append(f"{sum(v) / len(v):.3f}")
+                else:
+                    d, lo, hi = metrics.paired_diff_ci(v, ref)
+                    cells.append(f"{sum(v) / len(v):.3f} ({d:+.3f} [{lo:+.3f},{hi:+.3f}])")
+            lines.append(f"{name} | {group} | {r} | {len(vals[r]['top10'])} | " + " | ".join(cells))
+    return "\n".join(lines)
+
+
 def conv(qid: str) -> int:
     return int(qid.split("-")[1])
 
 
-def questions(name: str) -> list[tuple[data.Question, dict[str, float]]]:
+def questions(name: str, run: str = "jev") -> list[tuple[data.Question, dict[str, float]]]:
     variant, keep = SETS[name]
-    scores = {r["qid"]: r["scores"] for r in load_rows(RESULTS / f"{variant}-turn-jev.jsonl")}
+    scores = {r["qid"]: r["scores"] for r in load_rows(RESULTS / f"{variant}-turn-{run}.jsonl")}
     return [(q, scores[q.qid]) for q in data.load(variant) if keep(conv(q.qid)) and q.qid in scores]
 
 
@@ -222,13 +264,17 @@ def table(rows: Sequence[tuple[str, dict[str, float]]]) -> str:
 
 def main(argv: Sequence[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["threshold", "index", "fidelity"])
+    ap.add_argument("what", choices=["threshold", "index", "fidelity", "compare"])
     ap.add_argument("--variant", default="beam-100k")
     ap.add_argument("--runs", nargs="+")
     ap.add_argument("--sets", nargs="+", default=list(SETS))
     a = ap.parse_args(argv)
     if a.what == "index":
         print(compare_index(a.variant, a.runs))
+        return
+    if a.what == "compare":
+        for name in a.sets:
+            print(compare_runs(name, a.runs))
         return
     if a.what == "fidelity":
         for name in a.sets:

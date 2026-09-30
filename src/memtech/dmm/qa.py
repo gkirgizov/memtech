@@ -148,6 +148,81 @@ def build(
     return out
 
 
+JEVMEM = Path(__file__).resolve().parents[3] / "data" / "vendor" / "jev-mem"
+
+
+def locomo_context(
+    q: data.Question, ranked_ids: Sequence[str], budget: int
+) -> tuple[str, list[str]]:
+    """Top turns within `budget` chars, shown per session in date order as `Speaker: text` lines."""
+    by_id = {t.id: t for t in q.turns}
+    chosen, used = [], 0
+    for i in ranked_ids:
+        cost = len(by_id[i].text) + 1
+        if used + cost > budget:
+            break
+        chosen.append(by_id[i])
+        used += cost
+    order = {t.id: n for n, t in enumerate(q.turns)}
+    groups: dict[str, list[data.Item]] = defaultdict(list)
+    for t in sorted(chosen, key=lambda t: order[t.id]):
+        groups[t.session_id].append(t)
+    blocks = [
+        f"### Conversation on {ts[0].date}\n" + "\n".join(t.text for t in ts)
+        for ts in groups.values()
+    ]
+    return "\n\n".join(blocks), [t.id for t in chosen]
+
+
+def build_locomo(source: str, budget: int, protocol: str) -> Path:
+    """LoCoMo rows with Jev-Mem's own answer prompts. `jevmem` passes the gold category to the
+    prompt builder as their paper does; `clean` passes none, so it routes on question text only."""
+    import sys
+
+    sys.path.insert(0, str(JEVMEM))
+    from memory.answer_formatter import AnswerFormatter
+
+    from memtech.dmm.locomo import CATEGORY
+
+    fmt = AnswerFormatter()
+    cat_id = {v: k for k, v in CATEGORY.items()}
+    qs = data.load("locomo")
+    rows = {r["qid"]: r for r in load_rows(Path(source))}
+    out = RESULTS / "qa" / f"{Path(source).stem}--{protocol}--b{budget}.jsonl"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("w") as fh:
+        for q in qs:
+            s = rows[q.qid]["scores"]
+            ctx, used = locomo_context(q, sorted(s, key=lambda i: -s[i]), budget)
+            category = cat_id[q.qtype]
+            prompt = fmt.build_qa_prompt(
+                ctx, q.question, category=category if protocol == "jevmem" else None
+            )
+            gold = {t.id for t in q.turns if t.gold}
+            fh.write(
+                json.dumps(
+                    {
+                        "qid": q.qid,
+                        "qtype": q.qtype,
+                        "abstention": q.abstention,
+                        "split": "all",
+                        "question": q.question,
+                        "answer": q.answer,
+                        "prompt": prompt,
+                        "context_chars": len(ctx),
+                        "evidence_turns_in_context": len(gold & set(used)) / len(gold)
+                        if gold
+                        else None,
+                        "n_evidence": len(gold),
+                        "category": category,
+                        "protocol": protocol,
+                    }
+                )
+                + "\n"
+            )
+    return out
+
+
 SHORT = {
     "single-session-user": "ssu",
     "single-session-assistant": "ssa",
@@ -262,13 +337,17 @@ def main(argv: Sequence[str] | None = None) -> None:
     b.add_argument("--variant", default="s")
     b.add_argument("--reply-cap", type=int, default=REPLY_CAP, help="assistant reply chars")
     b.add_argument("--notes", type=Path, help="notes jsonl standing in for user messages")
+    b.add_argument("--locomo", choices=["jevmem", "clean"], help="LoCoMo rows, Jev-Mem prompts")
     sm = sub.add_parser("summary", help="accuracy table over eval output dirs")
     sm.add_argument("run_dirs", nargs="+", type=Path)
     sm.add_argument("--ref", type=Path, help="run dir to pair against")
     sm.add_argument("--by-evidence", action="store_true")
     a = ap.parse_args(argv)
     if a.cmd == "build":
-        print(build(a.source, a.budget, a.variant, a.reply_cap, a.notes))
+        if a.locomo:
+            print(build_locomo(a.source, a.budget, a.locomo))
+        else:
+            print(build(a.source, a.budget, a.variant, a.reply_cap, a.notes))
     else:
         print(by_evidence(a.run_dirs) if a.by_evidence else summary(a.run_dirs, a.ref))
 

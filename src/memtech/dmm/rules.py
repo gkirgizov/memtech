@@ -30,8 +30,13 @@ def rules_path(variant: str) -> Path:
     return RESULTS / f"rules-{variant}.jsonl"
 
 
-async def score(client: SystemOne, variant: str, concurrency: int) -> Path:
+async def score(client: SystemOne, variant: str, concurrency: int, qtype: str = "") -> Path:
     uniq = unique_turns(variant)
+    if qtype:  # only the histories behind one question type
+        from memtech.dmm import data
+
+        wanted = {canon(t.id) for q in data.load(variant) if q.qtype == qtype for t in q.turns}
+        uniq = {k: v for k, v in uniq.items() if k in wanted}
     out = rules_path(variant)
     done = {r["id"] for r in load_rows(out)} if out.exists() else set()
     keys = [k for k in uniq if k not in done]
@@ -110,6 +115,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     s.add_argument("--model", default="jev-latest")
     s.add_argument("--key-env", default="TYPESAFE_API_KEY")
     s.add_argument("--concurrency", type=int, default=8)
+    s.add_argument("--qtype", default="", help="score only the histories of this question type")
     e = sub.add_parser("eval")
     e.add_argument("--sets", nargs="+", default=list(offline.SETS))
     e.add_argument("--taus", nargs="+", type=float, default=[0.5, 0.7, 0.9])
@@ -117,7 +123,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     a = ap.parse_args(argv)
     if a.cmd == "score":
         client = SystemOne(a.base_url, a.model, a.key_env, cache_salt="rules")
-        print(asyncio.run(score(client, a.variant, a.concurrency)))
+        print(asyncio.run(score(client, a.variant, a.concurrency, a.qtype)))
     else:
         print(evaluate(a.sets, a.taus, a.chars))
 

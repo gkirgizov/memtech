@@ -62,7 +62,9 @@ Read cost of our flat filter: 27k tokens, $0.0011, 0.7 s per query.
 | ours: block walk (heads, live), 16k | 0.652 | ≈ flat | 46–61k | dev; recall parity at 0.39× tokens | 2026-09-27 / 09-30 |
 | ours: BM25, 16k | 0.629 | 0.202 | 0 | dev, control | 2026-09-27 |
 | ours: oracle, 16k / 64k | 0.792 / 0.829 | 1.0 | | dev | 2026-09-27 |
-| ours: Jev flat, held-out | — | 0.224 | 117k | conversations 1–15 pooled; no QA yet | 2026-09-30 |
+| ours: Jev flat, held-out | — | 0.224 | 98k | conversations 6–15 (R@5 pooled over 1–15); no QA yet | 2026-09-30 |
+| ours: block walk (heads, live), held-out | — | top-10 share −0.006 vs flat | 62k (0.63×) | conversations 6–15, 200 q | 2026-09-30 |
+| ours: session screen + block walk, held-out single-fact | — | top-10 share +0.002, top-30 −0.04 vs flat | 0.43× flat | trained screen (session openings + BM25), opens 26% of sessions | 2026-09-30 |
 | Hindsight | 0.739 | — | | vendor; judge unstated; all 35 conversations | 2026-04 |
 | Mem0 (cloud) | 0.641 / 0.701 | — | 6.7k | vendor blog / vendor harness README (gpt-4o); inconsistent | 2026-09 |
 | Honcho | 0.631 | — | | vendor | 2025-12 |
@@ -71,11 +73,15 @@ Read cost of our flat filter: 27k tokens, $0.0011, 0.7 s per query.
 
 BEAM-10M (not run by us): vendor: Hindsight 0.641, Mem0 0.486, Honcho 0.406; same harness (OmniMemEval): Hindsight 0.598, Viking 0.581, mem9 0.573, MemOS 0.568, Zep 0.561, Cognee 0.560, Mem0 0.433; BEAM paper: LIGHT 0.266, RAG 0.249.
 
-## LoCoMo (planned: answerer and judge gpt-4o-mini, Jev-Mem's protocol, corrected labels where available)
+## LoCoMo (10 conversations, 1,986 questions; ours: answerer and judge gpt-4o-mini at temperature 0, Jev-Mem's prompts and scoring code, 16k-character context)
 
-| system | accuracy | conditions | date |
-|---|---|---|---|
-| ours | — | planned | |
+Jev-Mem's protocol passes the gold question category to the answer prompt and scores adversarial questions by string match ("not found" gets full credit), so its adversarial number measures the prompt, not the memory. We report it both ways.
+
+| system | accuracy | turn R@5 | conditions | date |
+|---|---|---|---|---|
+| ours: Jev flat, Jev-Mem protocol | running | 0.773 | category-aware prompts, as in their paper | 2026-09-30 |
+| ours: Jev flat, clean protocol | running | 0.773 | same prompts and judge, no category label | 2026-09-30 |
+| ours: BM25 | — | 0.404 | control | 2026-09-30 |
 | MemOS | 0.888 | same harness (OmniMemEval) | 2026 |
 | Hindsight | 0.820 / 0.896 | same harness / paper (Gemini-3 Pro) | 2026 / 2025-12 |
 | Jev-Mem | 0.777 | paper; gpt-4o-mini answerer and judge; adversarial 0.96 | 2026-09 |
