@@ -2,6 +2,18 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-10-01 (later) — Graph memory: what the ledger's structure says before designing it
+
+**What.** New direction from the user: a growing memory graph (preferential attachment; an index graph Jev walks and a store it reads on need; CPU now behind a backend abstraction, GPU-native later). Before designing, measured the structure of the thread ledger and the reach of every cheap block feeder from existing runs (`memtech.dmm.topics`, no spend). A backend survey is in progress (`docs/graph-backends.md`).
+
+**What we learnt.**
+- Threads do not form hubs on their own. Thread count grows linearly with blocks (log-log slope 1.00, range 0.70–1.42 over 15 conversations); 68% of threads hold one fact; the top 10% hold 59% of the facts; the largest has 212. The writer decides attachment by reusing a title, and it mostly does not. Preferential attachment has to be enforced by the store: the index proposes the candidate threads, the writer only appends.
+- Topic provenance reaches most evidence: some thread points at 0.887 of single-fact evidence blocks (0.811 for threads with 3+ facts) and 0.856 of aggregation blocks. That is the ceiling for routing by topic; whether Jev ranks the right threads for single-fact questions is untested (thread scores exist for aggregation questions only).
+- Feeders on held-out single-fact questions, block coverage at blocks opened: BM25 top-50 messages 0.825 at 35; trained session screen at 30% of sessions 0.860 at 32; block heads top-16 0.838 at 16; flat top-30 messages 0.907 at 21. A lexical feeder alone already reaches most single-fact evidence.
+- For aggregation questions, routing by topic equals the temporal route at equal cost (held-out: top-5 threads 0.518 at 35 blocks vs screen 0.513 at 33); topic ∪ BM25 reaches 0.666 at 55 blocks. The ledger's value there stays its condensed facts, not block routing.
+
+**Next.** Design `04-memory-graph-design.md` around store-enforced attachment and parallel walks; build the graph offline over cached scores; online: thread scores for single-fact questions (≈ $0.13) and a rebuilt ledger with store-proposed attachment on three conversations (≈ $0.2).
+
 ## 2026-10-01 — Plan v3 steps 1–4, LoCoMo
 
 **What.** Finished held-out routing; added LoCoMo (loader, BM25, Jev flat pass, QA under Jev-Mem's protocol and a clean one); tested the trained reranker, a trained session screen, and a storage-time thread ledger; checked the rules flag on LongMemEval. Spend ≈ $9.90 (OpenRouter ≈ $9.10, Prime $0.76) against the approved $8; LoCoMo's Jev pass cost $4.40 against a $0.5 estimate.
