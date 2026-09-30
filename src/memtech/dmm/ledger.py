@@ -249,6 +249,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     s.add_argument("--model", default="jev-latest")
     s.add_argument("--key-env", default="TYPESAFE_API_KEY")
     s.add_argument("--concurrency", type=int, default=8)
+    s.add_argument("--all-types", action="store_true", help="single-fact questions too")
     q = sub.add_parser("qa")
     q.add_argument("variant")
     q.add_argument("--budget", type=int, default=16000)
@@ -258,7 +259,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         print(asyncio.run(build(a.variant, a.model, a.base_url, a.key_env, a.only)))
     elif a.cmd == "score":
         client = SystemOne(a.base_url, a.model, a.key_env, cache_salt="ledger")
-        print(asyncio.run(score(client, a.variant, aggregation, a.concurrency)))
+        keep = (lambda q: q.scorable) if a.all_types else aggregation
+        print(asyncio.run(score(client, a.variant, keep, a.concurrency)))
     else:
         print(build_qa(a.variant, a.budget, a.ledger_share, aggregation))
 

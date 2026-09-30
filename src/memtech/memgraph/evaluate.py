@@ -1,0 +1,230 @@
+"""Offline verdicts for the graph read path against the flat filter, from cached scores.
+
+Coverage = share of a question's evidence messages in the context; "with threads" also counts
+evidence whose block a shown thread's facts came from. Tokens are estimated from item lengths
+with one estimator for every arm. Levels never scored for a question are reported as missing,
+with what an online run would have to score; `--live` scores them with the filter and keeps
+the results for later offline runs.
+
+    uv run python -m memtech.memgraph.evaluate compare --variant beam-1m:15
+    uv run python -m memtech.memgraph.evaluate compare --variant locomo --live --limit 300
+    uv run python -m memtech.memgraph.evaluate qa --variant beam-1m:15 --config all --budget 16000
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import dataclasses
+import json
+import sys
+from collections import defaultdict
+from collections.abc import Sequence
+from pathlib import Path
+
+from memtech.dmm import data, metrics, offline, qa
+from memtech.dmm.filter import SystemOne
+from memtech.dmm.need import canon
+from memtech.dmm.run import RESULTS
+
+from . import build, walk
+from .store import Graph
+
+CONFIGS: dict[str, walk.Config | None] = {
+    "flat": None,
+    "temporal": walk.Config(topic_k=None, lexical_k=None),
+    "lexical": walk.Config(sessions=None, topic_k=None),
+    "lexical50": walk.Config(sessions=None, topic_k=None, lexical_k=50),
+    "temporal+lexical": walk.Config(topic_k=None),
+    "topic+lexical": walk.Config(sessions=None),
+    "all": walk.Config(),
+}
+SETS = {"dev": lambda c: c <= 5, "held-out": lambda c: c > 5}
+
+
+def gold_nodes(g: Graph, q: data.Question) -> set[int]:
+    return {g.index[canon(t.id)] for t in q.turns if t.gold}
+
+
+async def flat(g: Graph, q: data.Question, scorer: walk.Scorer, cfg: walk.Config) -> walk.Result:
+    res = walk.Result()
+    msgs = g.of_kind("message")
+    res.p_message = await scorer.score(g, q, "message", msgs)
+    res.tokens = walk.est_tokens(g, "message", msgs)
+    walk.assemble(g, q, res, cfg)
+    return res
+
+
+async def run_one(g, q, scorer, name: str, budget: int) -> walk.Result:
+    cfg = CONFIGS[name]
+    if cfg is None:
+        return await flat(g, q, scorer, walk.Config(budget=budget))
+    return await walk.recall(g, q, scorer, dataclasses.replace(cfg, budget=budget))
+
+
+def covered(g: Graph, q: data.Question, res: walk.Result) -> tuple[float, float]:
+    gold = gold_nodes(g, q)
+    shown = set(res.messages_shown) | set(res.rules_shown)
+    by_thread = set(g.children("provenance", res.threads_shown))
+    block_of = g.parent_of()
+    with_threads = {m for m in gold if m in shown or block_of[m] in by_thread}
+    return len(gold & shown) / len(gold), len(with_threads) / len(gold)
+
+
+def make_scorer(variant: str, live: bool) -> walk.Scorer:
+    if not live:
+        return walk.Cached(variant)
+    client = SystemOne("https://openrouter.ai/api", "typesafe/jev-1.13", "OPENROUTER_API")
+    return walk.Hybrid(variant, client)
+
+
+async def compare(
+    variant: str,
+    configs: Sequence[str],
+    budgets=(16000, 32000),
+    live: bool = False,
+    ledger_name: str = "ledger",
+    limit: int | None = None,
+) -> str:
+    scorer = make_scorer(variant, live)
+    graphs = build.load_all(variant, ledger_name)
+    rows: dict[tuple, dict[str, list]] = defaultdict(lambda: defaultdict(list))
+    missing: dict[str, int] = defaultdict(int)
+    seen = 0
+    for g, qs in graphs.values():
+        for q in qs:
+            if not q.scorable or (limit is not None and seen >= limit):
+                continue
+            seen += 1
+            group = "aggregation" if q.qtype in offline.AGGREGATION else "single-fact"
+            split = "dev" if SETS["dev"](offline.conv(q.qid)) else "held-out"
+            per_cfg: dict[str, dict] = {}
+            for name in configs:
+                try:
+                    out = {b: await run_one(g, q, scorer, name, b) for b in budgets}
+                except walk.MissingScores as e:
+                    missing[f"{name}: {e.level}"] += 1
+                    continue
+                per_cfg[name] = out
+            if "flat" not in per_cfg:
+                continue
+            for name, out in per_cfg.items():
+                r = rows[(split, group, name)]
+                for b, res in out.items():
+                    c, ct = covered(g, q, res)
+                    r[f"cov{b // 1000}k"].append(c)
+                    r[f"cov{b // 1000}k+threads"].append(ct)
+                res = out[budgets[0]]
+                r["blocks"].append(len(res.blocks_opened))
+                r["scored"].append(len(res.p_message))
+                r["tokens"].append(res.tokens)
+                r["empty"].append(float(res.empty))
+                r["qid"].append(q.qid)
+    lines = []
+    cols = [f"cov{b // 1000}k" for b in budgets] + [f"cov{budgets[0] // 1000}k+threads"]
+    for split in ("dev", "held-out"):
+        for group in ("single-fact", "aggregation"):
+            ref = rows.get((split, group, "flat"))
+            if not ref:
+                continue
+            lines.append(f"\n## {variant} {split}, {group}")
+            tail = " | blocks | msgs scored | tokens (×flat) | empty"
+            lines.append("config | n | " + " | ".join(cols) + tail)
+            lines.append(" | ".join("---" for _ in range(len(cols) + 6)))
+            ref_idx = {qid: i for i, qid in enumerate(ref["qid"])}
+            for name in configs:
+                r = rows.get((split, group, name))
+                if not r:
+                    continue
+                shared = [i for i, qid in enumerate(r["qid"]) if qid in ref_idx]
+                n = len(shared)
+                cells = []
+                for c in cols:
+                    v = [r[c][i] for i in shared]
+                    rv = [ref[c][ref_idx[r["qid"][i]]] for i in shared]
+                    mean = sum(v) / n
+                    if name == "flat":
+                        cells.append(f"{mean:.3f}")
+                    else:
+                        d, lo, hi = metrics.paired_diff_ci(v, rv)
+                        cells.append(f"{mean:.3f} ({d:+.3f} [{lo:+.3f},{hi:+.3f}])")
+                tok = sum(r["tokens"]) / len(r["tokens"])
+                ftok = sum(ref["tokens"]) / len(ref["tokens"])
+                cells += [
+                    f"{sum(r['blocks']) / n:.1f}",
+                    f"{sum(r['scored']) / n:.0f}",
+                    f"{tok / 1000:.0f}k ({tok / ftok:.2f}×)",
+                    f"{sum(r['empty']) / n:.2f}",
+                ]
+                lines.append(f"{name} | {n} | " + " | ".join(cells))
+    if missing:
+        need = ", ".join(f"{k} {v}" for k, v in missing.items())
+        lines.append(f"\nmissing scores (questions): {need}")
+    if isinstance(scorer, walk.Hybrid):
+        lines.append(f"\nlive filter: {scorer.live.tokens} tokens, {scorer.live.requests} requests")
+    return "\n".join(lines)
+
+
+async def qa_rows(
+    variant: str, name: str, budget: int, live: bool = False, ledger_name: str = "ledger"
+) -> Path:
+    scorer = make_scorer(variant, live)
+    out = RESULTS / "qa" / f"{variant}-graph-{name}--b{budget}.jsonl"
+    assign = data.split(data.load(variant))
+    n = 0
+    with out.open("w") as fh:
+        for g, qs in build.load_all(variant, ledger_name).values():
+            for q in qs:
+                try:
+                    res = await run_one(g, q, scorer, name, budget)
+                except walk.MissingScores:
+                    continue
+                ctx = walk.context_text(g, q, res)
+                gold = gold_nodes(g, q)
+                shown = set(res.messages_shown) | set(res.rules_shown)
+                fh.write(
+                    json.dumps(
+                        {
+                            "qid": q.qid,
+                            "qtype": q.qtype,
+                            "abstention": q.abstention,
+                            "split": assign[q.qid],
+                            "question": q.question,
+                            "answer": q.answer,
+                            "prompt": qa.PROMPT.format(ctx or "(none)", q.date, q.question),
+                            "context_chars": len(ctx),
+                            "evidence_turns_in_context": len(gold & shown) / len(gold)
+                            if gold
+                            else None,
+                            "n_evidence": len(gold),
+                            "rubric": list(q.rubric),
+                            "walk": walk.summary(res),
+                        }
+                    )
+                    + "\n"
+                )
+                n += 1
+    print(f"{n} rows", file=sys.stderr)
+    return out
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("what", choices=["compare", "qa"])
+    ap.add_argument("--variant", default="beam-1m:15")
+    ap.add_argument("--configs", nargs="+", default=list(CONFIGS))
+    ap.add_argument("--config", default="all")
+    ap.add_argument("--budget", type=int, default=16000)
+    ap.add_argument("--live", action="store_true", help="score missing levels with the filter")
+    ap.add_argument("--ledger", default="ledger", help="ledger file prefix, e.g. ledger2")
+    ap.add_argument("--limit", type=int, help="first n scorable questions, for cost control")
+    a = ap.parse_args(argv)
+    if a.what == "compare":
+        out = compare(a.variant, a.configs, live=a.live, ledger_name=a.ledger, limit=a.limit)
+    else:
+        out = qa_rows(a.variant, a.config, a.budget, a.live, a.ledger)
+    print(asyncio.run(out))
+
+
+if __name__ == "__main__":
+    main()

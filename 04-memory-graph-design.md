@@ -1,0 +1,72 @@
+# Memory graph v1: design, offline verdicts, test plan
+
+A memory is a growing graph with two layers. The **index** holds short items the filter scores: message openings grouped into blocks and sessions, topic threads with dated facts, flagged standing rules. The **store** holds the full messages the answerer reads. Writes append to both and attach each new block to the topics it continues. Recall runs several walks in parallel over the index, scores only what they reach, and fills one context by calibrated probability. Package: `src/memtech/memgraph/` (store, build, walk, evaluate, attach). Everything below runs on CPU against the Jev API; the arrays sit behind one namespace so the same code can move to the device the filter runs on.
+
+## What the evidence fixes
+
+- **The filter is the index.** One calibrated Noul per item beats BM25, dense and cross-encoder controls on four benchmarks. The graph changes *which* items get scored, never *how*.
+- **Items are raw openings, not summaries.** Block heads (150 characters × 10 messages) out-rank LLM gists and keyword lists (AUROC 0.80 vs 0.77 vs 0.72); session items are 60-character openings. Zero build cost, no fidelity loss.
+- **Two kinds of questions need two paths.** Single-fact evidence sits in a quarter of the blocks and one session in ten: walk to it. Aggregation evidence spans most of the history and no ranking reaches it at 16k: condense it at write time (thread ledger, +0.08 accuracy).
+- **Topics need the store to attach them.** With the writer deciding attachment by reusing a title, threads grow linearly with blocks (slope 1.00; 68% hold one fact). In the five conversations where it did reuse, the slope was 0.70–0.83. Hubs form only if the index proposes them.
+- **Rules are a slot, not a search result.** Standing instructions share no words with the questions they govern; an always-on 2k slot of write-time-flagged rules lifts their coverage 0.21 → 0.61 and costs other types ≤ 0.015.
+- **Depth comes from scores, not question words.** The count regressor and the trained reranker were benchmark artifacts. Thresholds on calibrated P decide how far a walk goes.
+- **Gate on the top score.** Nothing above 0.3 → empty context; abstention questions get an empty context half the time at 0.6% false empties.
+
+## The graph
+
+| node | item the filter scores | payload | edges |
+|---|---|---|---|
+| message | the user text (with date) | text, assistant reply, date, position | ← block |
+| block (10 messages of one session) | openings, 150 chars each | — | ← session, → messages |
+| session | openings, 60 chars each | — | → blocks |
+| thread (topic) | title + first and latest dated facts, ≤ 1,500 chars | all facts, each with the block it came from | → blocks (provenance) |
+| rule | a message flagged at write time, P(rule) | — | a flag on the message |
+
+**Write path** (`attach.py`, per new block, online). The lexical index proposes up to 20 candidate threads (BM25 over thread text with the block as query) plus the threads the previous block continued. The filter rates each candidate against the block's heads: *does this stretch continue this thread?* Candidates above 0.5 (at most 5) are attached. The writer sees only those threads, with their latest facts, and the other candidates' titles; it appends `title || dated fact` lines and opens a new thread only for a topic no candidate covers. Cost per block is bounded by the candidate count, not by the number of threads. Attachment favours threads that already have text to match, which is the preferential-attachment bias.
+
+**Read path** (`walk.py`). Three feeders run concurrently and each proposes blocks:
+- *temporal*: the trained session screen (filter P over session items + BM25 session evidence, fit on BEAM dev) opens the top 20% of sessions → their blocks;
+- *topic*: filter P over thread items → the provenance blocks of the top 5 threads;
+- *lexical*: BM25 top-20 messages → their blocks, and the messages themselves.
+
+Candidate blocks are scored by their heads; blocks above 0.5, at least 4, open; their messages plus the lexical hits are scored. Context = rules slot (2k) + threads with P ≥ 0.5 in full (≤ half the budget) + messages by P. Nothing above the gate → empty. Defaults were chosen on BEAM-1M dev single-fact coverage.
+
+## Why it can scale
+
+Filter tokens per query at 1M, by term: sessions 10 × 1.35k ≈ 13k (grows with the number of sessions); threads 20–60 × 330 ≈ 7–20k (grows with threads, today linearly); lexical 0 (inverted index); blocks ≤ 10 × 354 ≈ 3.5k and messages 60–110 × 186 ≈ 11–20k (both bounded by the walk, not the history). The lexical-then-walk path is therefore **constant in history size** and already gives flat coverage on held-out (below). The temporal and topic feeders are the linear terms; they are optional and their value is measured per feeder. Making them sublinear is v2: hubs above threads (bounded top level, threads under them) and a lexical or dense candidate stage above sessions, both of which the graph accommodates as one more level.
+
+## Backend
+
+v1 is numpy behind an injected array namespace (`Graph.xp`): edges are append-only lists with a CSR view rebuilt lazily; items are text lists; payloads are Python objects; the scorer is an async protocol (the API today, a local model later). The GPU port swaps the namespace (cupy or torch through the array API), stores items as token tensors next to the filter model, and turns BM25 into a sparse matrix product on the same device, so a walk step becomes gather → batched score → top-k without leaving the device. The survey of existing GPU graph and array frameworks is in `docs/graph-backends.md`; nothing else in the design depends on it.
+
+## Offline verdicts (BEAM-1M, cached scores, 16k context; coverage = evidence messages in context; tokens estimated by one estimator for all arms; all arms include the rules slot)
+
+| set | config | coverage 16k (Δ vs flat, 95% CI) | coverage 32k | blocks opened | tokens (× flat) |
+|---|---|---|---|---|---|
+| held-out single-fact (140) | flat | 0.584 | 0.716 | — | 105k |
+| | temporal + lexical | **0.636 (+0.052 [+0.018, +0.086])** | 0.743 (+0.027 n.s.) | 6.9 | 35k (0.34×) |
+| | lexical only (BM25-20 → blocks → messages) | 0.599 (+0.015 n.s.) | 0.693 (−0.023 n.s.) | 5.5 | 13k (0.13×) |
+| | lexical only, BM25-50 | 0.609 (+0.024 n.s.) | 0.721 (+0.006) | 7.3 | 25k (0.24×) |
+| | temporal only | 0.606 (+0.022 n.s.) | 0.650 (−0.065) | 5.7 | 29k (0.27×) |
+| dev single-fact (69) | flat | 0.633 | 0.728 | — | 161k |
+| | temporal + lexical | 0.630 (−0.002 n.s.) | 0.762 (+0.034 n.s.) | 5.6 | 38k (0.23×) |
+| | lexical only | 0.588 (−0.045 [−0.110, +0.011]) | 0.701 (−0.026) | 4.7 | 18k (0.11×) |
+| aggregation (dev 20 / held-out 39) | any raw arm | 0.02–0.05 | 0.05–0.08 | | |
+| | topic + lexical, evidence blocks reached by shown threads | +0.26 / +0.35 over flat | | 12–24 | 0.32× / 0.50× |
+
+The walk restricts candidates and so removes the crowding that fills a flat 16k context with confident non-evidence: on held-out it gains coverage at a third of the tokens. Thread scores exist for aggregation questions only, so the topic feeder is unmeasured on single-fact questions (209 questions, ≈ $0.09 to score).
+
+## Test plan (online; each step has a keep rule; ≈ $3.3 total)
+
+| # | experiment | cost | keep if | command |
+|---|---|---|---|---|
+| 1 | Topic feeder on single-fact questions: thread scores for the 209 questions, then `compare` with `topic+lexical` and `all` | $0.09 (OpenRouter) | topic+lexical ≥ temporal+lexical − 0.02 at fewer tokens, or all ≥ temporal+lexical + 0.02 | `ledger score beam-1m:15 --all-types …` |
+| 2 | Store-enforced attachment on c1, c6, c13 (one linear, one hub-forming, one large conversation): growth slope, one-fact share, provenance coverage; thread scores for their 60 questions on the new ledger | $0.15 + $0.04 | slope ≤ 0.8 and provenance ≥ old − 0.03; then all 15 conversations ($0.7) | `attach build beam-1m:15 --only c1 c6 c13`; `topics growth --ledger ledger2`; `compare --ledger ledger2 --live` |
+| 3 | QA confirmation on held-out (200 questions): graph `temporal+lexical` (rows built) vs flat, 16k, gpt-6-luna + BEAM's rubric judge | ≈ $2.5 (Prime; wallet $3.8) | graph ≥ flat − 2 points at ≤ 0.35× tokens; single-fact expected + | `prime eval run @ configs/dmm/qa.toml` on `results/dmm/qa/beam-1m:15-graph-temporal+lexical--b16000.jsonl` and the flat rows |
+| 4 | LoCoMo transfer of the read path (300 questions; block heads and walk messages scored live, cached for later) | ≈ $0.2 | coverage within 0.03 of flat at ≤ 0.3× tokens | `evaluate compare --variant locomo --live --limit 300` |
+
+After 1–4: BEAM-10M with the lexical path only (its cost does not grow, so 3 conversations cost ≈ $0.05 plus a flat reference on one conversation ≈ $1.3), then hubs (v2 write path) if step 2 shows attachment alone does not bend the growth curve.
+
+## Not in v1
+
+Hubs above threads and thread splitting (a thread of 212 facts exists); supersession edges (typed probes were unreliable on BEAM); a dense or ANN top level; token-tensor items and the device port; notes v2 as message payload (a proven +0.02–0.07 that composes with everything here and is left out only to keep the first comparison clean).

@@ -2,6 +2,19 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-10-01 (evening) — Memory graph v1: built offline, first verdicts, test plan
+
+**What.** Designed the graph memory (`04-memory-graph-design.md`) and built it as `memtech.memgraph`: an index graph (sessions → blocks → messages, topic threads with block provenance, rule flags) over a store, with three concurrent feeders (session screen, topic threads, BM25) that propose blocks, a walk that scores only what they reach, and one context filled by calibrated P. Scorers are a protocol: cached run rows for offline verdicts, the live filter with identical item texts (cache hits), or a hybrid that scores only missing levels and keeps the results. Store-enforced attachment for the write path is implemented with a cost estimator. No spend; unit tests pass.
+
+**What we learnt.**
+- The lexical-then-walk path costs the same at any history size (BM25 index → ≤ 10 blocks → ≤ 100 messages, ≈ 13–25k filter tokens) and already matches the flat filter's coverage on held-out single-fact questions (0.599–0.609 vs 0.584 at 16k; −0.045 n.s. on dev). Sublinear recall is no longer hypothetical for the single-fact half.
+- Adding the session screen gives the best held-out result: 0.636 vs flat 0.584 (+0.052, CI +0.018 to +0.086) at 0.34× tokens, parity on dev. The walk wins by removing crowding: a flat 16k context fills with confident non-evidence.
+- Threads, where scored, put +0.26 / +0.35 of aggregation evidence blocks into the context at 0.3–0.5× tokens. Their raw-message coverage stays near zero, as it must.
+- Knob sweep (dev-chosen): open 20% of sessions, BM25 top-20, at least 4 blocks, block P ≥ 0.5. The rules slot is worth ≈ +0.08 pooled single-fact coverage in every arm, flat included.
+- Block nodes must not share ids with their first message: a silent collision turned blocks into messages on the first run; caught by the unit test.
+
+**Next (needs approval, ≈ $3.3).** Thread scores for single-fact questions ($0.09); store-enforced attachment on three conversations ($0.2) to see whether the growth slope bends; QA confirmation on held-out, graph vs flat (≈ $2.5 on Prime); LoCoMo transfer of the read path ($0.2). Then BEAM-10M with the constant-cost path, and hubs if attachment alone does not form them.
+
 ## 2026-10-01 (later) — Graph memory: what the ledger's structure says before designing it
 
 **What.** New direction from the user: a growing memory graph (preferential attachment; an index graph Jev walks and a store it reads on need; CPU now behind a backend abstraction, GPU-native later). Before designing, measured the structure of the thread ledger and the reach of every cheap block feeder from existing runs (`memtech.dmm.topics`, no spend). A backend survey is in progress (`docs/graph-backends.md`).

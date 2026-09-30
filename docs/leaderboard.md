@@ -66,6 +66,8 @@ Read cost of our flat filter: 27k tokens, $0.0011, 0.7 s per query.
 | ours: block walk (heads, live), held-out | — | top-10 share −0.006 vs flat | 62k (0.63×) | conversations 6–15, 200 q | 2026-09-30 |
 | ours: session screen + block walk, held-out single-fact | — | top-10 share +0.002, top-30 −0.04 vs flat | 0.43× flat | trained screen (session openings + BM25), opens 26% of sessions | 2026-09-30 |
 | ours: thread ledger, aggregation questions (60, conv 1–15), 16k | 0.538 vs 0.457 raw | | 13k thread scan + flat | +0.082 [+0.017, +0.147]; held-out alone +0.039 (n.s.) | 2026-09-30 |
+| ours: memory graph, temporal + lexical feeders, held-out single-fact | — | coverage 16k 0.636 vs flat 0.584 (+0.052 [+0.018, +0.086]) | 35k (0.34×) | offline, cached scores; QA pending | 2026-10-01 |
+| ours: memory graph, lexical feeder only, held-out single-fact | — | coverage 16k 0.599 (+0.015 n.s.) | 13k (0.13×), constant in history | offline | 2026-10-01 |
 | Hindsight | 0.739 | — | | vendor; judge unstated; all 35 conversations | 2026-04 |
 | Mem0 (cloud) | 0.641 / 0.701 | — | 6.7k | vendor blog / vendor harness README (gpt-4o); inconsistent | 2026-09 |
 | Honcho | 0.631 | — | | vendor | 2025-12 |
@@ -106,3 +108,4 @@ Jev-Mem's protocol passes the gold question category to the answer prompt and sc
 | 09-30 | session screen (trained, transfers to LoCoMo) | | | | 0.43× flat (single-fact) |
 | 09-30 | thread ledger (aggregation) | | | +0.08 on aggregation | |
 | 09-30 | LoCoMo, Jev flat | | | | LoCoMo 0.791 (Jev-Mem protocol) / 0.668 (clean) |
+| 10-01 | memory graph read path (session screen + BM25 feeders → block walk), offline | | | held-out single-fact coverage 0.636 vs flat 0.584 at 16k | 35k (0.34×); lexical path alone 13k, constant in history size |

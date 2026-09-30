@@ -24,9 +24,9 @@ from memtech.dmm.run import RESULTS, blocks, load_rows
 VARIANT = "beam-1m:15"
 
 
-def ledger_threads(variant: str) -> dict[tuple[str, str], list[dict]]:
+def ledger_threads(variant: str, name: str = "ledger") -> dict[tuple[str, str], list[dict]]:
     out: dict[tuple[str, str], list[dict]] = collections.defaultdict(list)
-    for r in load_rows(RESULTS / f"ledger-{variant}.jsonl"):
+    for r in load_rows(RESULTS / f"{name}-{variant}.jsonl"):
         out[(r["conv"], r["thread"])].append(r)
     return out
 
@@ -42,8 +42,8 @@ def block_map(q: data.Question) -> tuple[dict[str, str], dict[str, list[str]]]:
     return block_of, members
 
 
-def growth(variant: str = VARIANT) -> str:
-    th = ledger_threads(variant)
+def growth(variant: str = VARIANT, name: str = "ledger") -> str:
+    th = ledger_threads(variant, name)
     qs = data.load(variant)
     conv_blocks: dict[str, dict[str, None]] = {}
     for q in qs:
@@ -169,8 +169,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("what", choices=["growth", "routes"])
     ap.add_argument("--variant", default=VARIANT)
+    ap.add_argument("--ledger", default="ledger", help="ledger file name prefix, e.g. ledger2")
     a = ap.parse_args(argv)
-    print(growth(a.variant) if a.what == "growth" else routes(a.variant))
+    print(growth(a.variant, a.ledger) if a.what == "growth" else routes(a.variant))
 
 
 if __name__ == "__main__":
