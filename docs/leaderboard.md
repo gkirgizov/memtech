@@ -1,6 +1,6 @@
 # Leaderboard
 
-Our arms against published systems, per benchmark. Kept current with each result; the narrative is in `JOURNAL.md`. Numbers are comparable only within one harness: the answerer, judge and context budget move LongMemEval by 10–40 points (see `docs/rival-systems.md`). Our rows use one harness per benchmark, stated once at the top of each table. Rival rows carry their own conditions; **same harness** marks rows measured under one protocol by a neutral party.
+Our arms against published systems, per benchmark. Kept current with each result; the narrative is in `JOURNAL.md`. Sources and conditions for every rival row: `docs/rival-systems.md`. Numbers are comparable only within one harness: the answerer, judge and context budget move LongMemEval by 10–40 points (see `docs/rival-systems.md`). Our rows use one harness per benchmark, stated once at the top of each table. Rival rows carry their own conditions; **same harness** marks rows measured under one protocol by a neutral party.
 
 ## LongMemEval-S (500 questions; ours: 400-question test split, answerer gpt-6-luna, judge gpt-5-mini with the official per-type prompts, 16k-character context)
 
@@ -46,6 +46,7 @@ Read cost of our flat filter: 27k tokens, $0.0011, 0.7 s per query.
 | ours: BM25, 16k | 0.676 | 0.346 | control | 2026-09-27 |
 | ours: oracle, 16k | 0.843 | 1.0 | | 2026-09-27 |
 | Hindsight | 0.734 / 0.750 | — | vendor blog / vendor page; judge unstated | 2026-04 |
+| Viking / Mem0 / Hindsight / Letta / Zep / MemOS | 0.708 / 0.704 / 0.702 / 0.692 / 0.687 / 0.669 | — | same harness (OmniMemEval: gpt-4.1-mini answerer, gpt-4o-mini judge, not BEAM's official rubric judge) | 2026 |
 | Honcho | 0.630 | — | vendor, custom rubric harness | 2025-12 |
 | LIGHT (BEAM paper) | 0.358 | — | paper; Llama-4-Maverick | 2025-10 |
 | RAG (BEAM paper) | 0.323 | — | paper; Llama-4-Maverick | 2025-10 |
@@ -68,7 +69,7 @@ Read cost of our flat filter: 27k tokens, $0.0011, 0.7 s per query.
 | LIGHT (BEAM paper) | 0.336 | — | | paper | 2025-10 |
 | RAG (BEAM paper) | 0.307 | — | | paper | 2025-10 |
 
-BEAM-10M (not run by us): Hindsight 0.641, MemOS 0.568 (same harness, own), Mem0 0.486, Honcho 0.406, LIGHT 0.266, RAG 0.249.
+BEAM-10M (not run by us): vendor: Hindsight 0.641, Mem0 0.486, Honcho 0.406; same harness (OmniMemEval): Hindsight 0.598, Viking 0.581, mem9 0.573, MemOS 0.568, Zep 0.561, Cognee 0.560, Mem0 0.433; BEAM paper: LIGHT 0.266, RAG 0.249.
 
 ## LoCoMo (planned: answerer and judge gpt-4o-mini, Jev-Mem's protocol, corrected labels where available)
 
