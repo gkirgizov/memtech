@@ -2,6 +2,18 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-09-30 (evening) — Checks before plan v3: block items, rules, count regressor, LoCoMo, leaderboard
+
+**What.** Free checks plus one $0.16 Jev scan. Rival-system survey in progress (`docs/rival-systems.md`); running leaderboard started (`docs/leaderboard.md`).
+
+**What we learnt.**
+- Concatenating heads, gist and keywords into one block item ranks worse than heads alone (AUROC 0.76 vs 0.80) at 2.4× the tokens. Block representation is closed.
+- The standing-rules flag is precise (AUROC 0.83–0.87 against instruction and preference evidence, 3–7% false positives) and must be always-on: filtering rules by query relevance drops coverage from 0.92 to 0.76, because rules share nothing with the questions they govern. 2k characters is the right slot size.
+- The "how many facts" regressor reads BEAM's question templates, not the memory; transfer to LongMemEval collapses (0.57 → 0.3). Dropped; depth must be decided from block-score density.
+- LongMemEval cannot test a reranker (Jev already places 0.875 of evidence in the top 10). LoCoMo becomes the transfer set and the comparable baseline.
+
+**Next.** Awaiting approval for plan v3 steps 1–4 with LoCoMo and the rules checks (≈ $8).
+
 ## 2026-09-30 (later) — Stage-2 analysis: where sublinear recall is blocked, plan v3
 
 **What.** Five read-only analyses of the plan v2 results (routing loss per level, session representations, residual gap, trained need, validity and cost); key numbers re-derived. Written up in `03-dmm-stage2-analysis.md`. No spend.

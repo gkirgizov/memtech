@@ -186,8 +186,9 @@ async def route(
     kind,
 ) -> Path:
     nt = notes(variant) if msg_items == "note" else {}
-    sg = load_gists(variant, "session", kind) if kind != "heads" else {}
-    bg = load_gists(variant, "block", kind) if kind != "heads" else {}
+    sg = load_gists(variant, "session", kind) if kind not in ("heads", "combo") else {}
+    bg = load_gists(variant, "block", "" if kind == "combo" else kind) if kind != "heads" else {}
+    kw = load_gists(variant, "block", "-kw") if kind == "combo" else {}
     sg = {k: v[:gist_chars] for k, v in sg.items()}
     bg = {k: v[:gist_chars] for k, v in bg.items()}
     raw = {canon(t.id): t.text for q in data.load(variant) for t in q.turns}
@@ -212,13 +213,17 @@ async def route(
                 s_text = {s: labelled(day, dates[_first(bs)], sg[s]) for s, bs in tree.items()}
                 ps, tok1, r1 = await score(client, q, s_text, GIST_RELEVANCE)
             sessions = expand(ps, tau_s, min_s)
-            if kind == "heads":  # the opening of each message, as in the block scan of run.py
+            if kind in ("heads", "combo"):  # message openings, as in the block scan of run.py
                 part = "The openings of consecutive messages the user sent"
-                b_text = {
-                    b: labelled(part, dates[b], "\n".join(f"- {raw[k][:HEAD]}" for k in tree[s][b]))
-                    for s in sessions
-                    for b in tree[s]
-                }
+                b_text = {}
+                for s in sessions:
+                    for b in tree[s]:
+                        text = "\n".join(f"- {raw[k][:HEAD]}" for k in tree[s][b])
+                        if kind == "combo":
+                            text += (
+                                f"\nTopics:\n{bg[b][:gist_chars]}\nKeywords: {kw[b][:gist_chars]}"
+                            )
+                        b_text[b] = labelled(part, dates[b], text)
             else:
                 part = "A summary of part of the user's conversation"
                 b_text = {b: labelled(part, dates[b], bg[b]) for s in sessions for b in tree[s]}
@@ -289,7 +294,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     r.add_argument("--limit", type=int)
     r.add_argument("--msg-items", default="note", choices=["note", "raw"])
     r.add_argument("--gist-chars", type=int, default=100_000, help="clip gists to this length")
-    r.add_argument("--kind", default="", choices=["", "-kw", "heads"])
+    r.add_argument("--kind", default="", choices=["", "-kw", "heads", "combo"])
     r.add_argument("--concurrency", type=int, default=6)
     r.add_argument("--base-url", default="https://api.typesafe.ai")
     r.add_argument("--model", default="jev-latest")
