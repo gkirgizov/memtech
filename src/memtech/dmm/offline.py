@@ -81,7 +81,8 @@ def compare_index(variant: str, runs: Sequence[str], k: int = 10) -> str:
     return "\n".join(lines)
 
 
-_KEY = re.compile(r"(?<![.:;!?\n-] )(?<!^)\b(?:\d[\d.,:/%-]*\d|[A-Z][\w.+-]*[\w+])")
+_NUM = re.compile(r"\d[\d.,:/%-]*\d")
+_NAME = re.compile(r"(?<=[^.:;!?\n] )[A-Z][\w.+-]*[\w+]")  # capitalised, not sentence-initial
 _STOP = {"LLM", "The", "You", "Your", "I", "It", "This", "They", "He", "She", "We"}
 
 
@@ -92,7 +93,8 @@ def answer_keys(q: data.Question) -> set[str]:
         part = re.sub(
             r"^\s*(LLM response should (?:contain|state|mention|include)|should \w+)\W*", "", part
         )
-        keys |= {k.lower() for k in _KEY.findall(part) if k not in _STOP}
+        keys |= {k.lower() for k in _NUM.findall(part)}
+        keys |= {k.lower() for k in _NAME.findall(part) if k not in _STOP}
     return keys
 
 

@@ -2,6 +2,19 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-09-30 (later) — Stage-2 analysis: where sublinear recall is blocked, plan v3
+
+**What.** Five read-only analyses of the plan v2 results (routing loss per level, session representations, residual gap, trained need, validity and cost); key numbers re-derived. Written up in `03-dmm-stage2-analysis.md`. No spend.
+
+**What we learnt.**
+- Two kinds of questions. Single-fact types (35% of evidence): a quarter of the blocks holds 90% of the evidence, one session in ten is relevant, and the remaining gap is ranking inside Jev's top 100 (perfect reranking 0.49 → 0.85 coverage) plus unrecognized evidence (P < 0.3, half the misses). Aggregation types (event ordering, summarization; 65% of evidence): evidence spans most blocks and 26–56% of sessions, block separability is 0.63, and even oracle ordering covers 0.47 at 16k. Retrieval is the wrong lever there.
+- The session level is where the saving lives and it is not working: every kept config scores all sessions, so the 0.39–0.65× saving is a constant factor. Zero-shot session gists reach AUROC 0.70–0.72 twice; the read-everything bound is 0.76 overall and 0.78–0.96 on single-fact types. A session screen is viable for single-fact questions only and must be trained.
+- Trained need works without a type label: a logistic regression on existing features lifts held-out top-10 evidence share by +0.059 (CI +0.028 to +0.093); a count regressor predicts the evidence count at Spearman 0.81. Ceiling on single-fact questions: +0.36 coverage.
+- Settled: raw message heads as block items (AUROC 0.83 vs 0.74 for gists); longer heads, block size, diversity rules, typed supersession do not help. Notes v2 stand after fixing the proxy.
+- Measurement: held-out routing rows are the harder half (flat R@10 0.22 vs 0.36 on the rest); config choice at n=30 was a tie; coverage predicts accuracy at R² 0.12 pooled, so offline verdicts need QA confirmation; the answer-fact proxy is silent on instruction and preference questions.
+
+**Next.** Plan v3: finish held-out routing; trained reranker plus count regressor in the live path; a trained session screen with a depth policy for single-fact questions; a storage-time thread ledger for aggregation questions; then the BEAM-10M scale test.
+
 ## 2026-09-30 — Plan v2, steps 2–7 offline; routing verified live
 
 **What.** Held-out set: BEAM-1M conversations 6–15 (200 questions), used only to confirm. Read-path steps 2–5 judged offline on what reaches the answerer's context (no QA). Notes v2 and hierarchical routing built and checked on small samples first. Spend ≈ $5.40, all OpenRouter; the credit ran out during the last run (116 of 200 held-out questions routed).
