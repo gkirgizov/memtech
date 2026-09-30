@@ -65,6 +65,7 @@ Read cost of our flat filter: 27k tokens, $0.0011, 0.7 s per query.
 | ours: Jev flat, held-out | — | 0.224 | 98k | conversations 6–15 (R@5 pooled over 1–15); no QA yet | 2026-09-30 |
 | ours: block walk (heads, live), held-out | — | top-10 share −0.006 vs flat | 62k (0.63×) | conversations 6–15, 200 q | 2026-09-30 |
 | ours: session screen + block walk, held-out single-fact | — | top-10 share +0.002, top-30 −0.04 vs flat | 0.43× flat | trained screen (session openings + BM25), opens 26% of sessions | 2026-09-30 |
+| ours: thread ledger, aggregation questions (60, conv 1–15), 16k | 0.538 vs 0.457 raw | | 13k thread scan + flat | +0.082 [+0.017, +0.147]; held-out alone +0.039 (n.s.) | 2026-09-30 |
 | Hindsight | 0.739 | — | | vendor; judge unstated; all 35 conversations | 2026-04 |
 | Mem0 (cloud) | 0.641 / 0.701 | — | 6.7k | vendor blog / vendor harness README (gpt-4o); inconsistent | 2026-09 |
 | Honcho | 0.631 | — | | vendor | 2025-12 |
@@ -79,8 +80,8 @@ Jev-Mem's protocol passes the gold question category to the answer prompt and sc
 
 | system | accuracy | turn R@5 | conditions | date |
 |---|---|---|---|---|
-| ours: Jev flat, Jev-Mem protocol | running | 0.773 | category-aware prompts, as in their paper | 2026-09-30 |
-| ours: Jev flat, clean protocol | running | 0.773 | same prompts and judge, no category label | 2026-09-30 |
+| **ours: Jev flat, Jev-Mem protocol** | **0.791** | 0.773 | category-aware prompts, as in their paper; single-hop 0.879, multi-hop 0.724, open-domain 0.679, temporal 0.531, adversarial 0.879 | 2026-09-30 |
+| ours: Jev flat, clean protocol | 0.668 (0.722 without adversarial) | 0.773 | same prompts and judge, no category label; adversarial 0.482 | 2026-09-30 |
 | ours: BM25 | — | 0.404 | control | 2026-09-30 |
 | MemOS | 0.888 | same harness (OmniMemEval) | 2026 |
 | Hindsight | 0.820 / 0.896 | same harness / paper (Gemini-3 Pro) | 2026 / 2025-12 |
@@ -102,4 +103,6 @@ Jev-Mem's protocol passes the gold question category to the answer prompt and sc
 | 09-27 | storage-time notes | | 0.762 | 0.739 | 156k |
 | 09-27 | block walk | | | 0.652 | 46k |
 | 09-30 | gate, rules slot, notes v2, live routing | offline verdicts only | | | 61k |
-| next | trained reranker, session screen, thread ledger, LoCoMo | | | | |
+| 09-30 | session screen (trained, transfers to LoCoMo) | | | | 0.43× flat (single-fact) |
+| 09-30 | thread ledger (aggregation) | | | +0.08 on aggregation | |
+| 09-30 | LoCoMo, Jev flat | | | | LoCoMo 0.791 (Jev-Mem protocol) / 0.668 (clean) |

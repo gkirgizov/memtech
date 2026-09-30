@@ -2,6 +2,20 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-10-01 — Plan v3 steps 1–4, LoCoMo
+
+**What.** Finished held-out routing; added LoCoMo (loader, BM25, Jev flat pass, QA under Jev-Mem's protocol and a clean one); tested the trained reranker, a trained session screen, and a storage-time thread ledger; checked the rules flag on LongMemEval. Spend ≈ $9.90 (OpenRouter ≈ $9.10, Prime $0.76) against the approved $8; LoCoMo's Jev pass cost $4.40 against a $0.5 estimate.
+
+**What we learnt.**
+- LoCoMo: Jev is far ahead of BM25 (recall@5 0.773 vs 0.404, AUROC 0.974). Under Jev-Mem's own protocol and scoring code, our flat filter scores 0.791, above their published 0.777 with a graph memory. Their protocol passes the gold question category to the answer prompt: without it the same system scores 0.668, and adversarial questions fall from 0.88 to 0.48. Temporal is our weak category (0.53 vs their 0.64).
+- Trained need is dead in this form. With portable features the reranker adds nothing on BEAM held-out (+0.005) and hurts on LoCoMo (−0.015). Its earlier gain came from recency, and BEAM puts 45% of its evidence in the oldest fifth of sessions, against uniform placement in LongMemEval and LoCoMo.
+- The session screen works and transfers. The filter's score over session openings plus BM25 session evidence, fit on BEAM dev only, reaches AUROC 0.90 on held-out and 0.91 on LoCoMo. With the block walk inside the chosen sessions it keeps single-fact recall (top 10 +0.002) at 0.43× flat's tokens, against 0.63× for the walk alone. It still grows with history: the session item lists every message's opening. Only its BM25 half is sublinear.
+- The thread ledger helps aggregation questions: +0.082 on 60 event-ordering and summarization questions (CI +0.017 to +0.147), +0.10 on summarization, +0.04 on held-out alone (not significant). Evidence in context rises from 0.04 to 0.53 by block provenance, so the answerer, not coverage, now limits it. flash-lite needed deduplication (it looped lines) and produced ~400 threads per conversation; only threads with 3+ facts are scored.
+- The rules flag is specific to explicit standing instructions. On LongMemEval's implicit preferences it catches 7% of evidence, harmlessly: relevance alone already puts 96% of that evidence in context.
+- Held-out routing on all 200 questions: top-10 share −0.006, top-30 −0.033 (n.s.) at 0.63× tokens.
+
+**Next.** The sublinear gap is now concrete: a bounded session item for the Jev half of the screen (or a BM25-first cascade), and a ledger that merges threads and is read by a stronger answer step. Fair comparisons per `docs/rival-systems.md`: enter our memory as an OmniMemEval backend.
+
 ## 2026-09-30 (evening) — Checks before plan v3: block items, rules, count regressor, LoCoMo, leaderboard
 
 **What.** Free checks plus one $0.16 Jev scan. Rival-system survey in progress (`docs/rival-systems.md`); running leaderboard started (`docs/leaderboard.md`).
