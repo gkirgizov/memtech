@@ -2,6 +2,18 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-10-02 (later) — Writer variants on c1–c5: what the writer sees decides the graph, not the facts
+
+**What.** Five writers over the same 439 blocks with the tolerant parser: the free v1 prompt (all titles listed), store-enforced with thread content shown, titles only, blind extraction with each fact attached afterwards by the filter among 3 lexical candidates, and blind extraction with the conversation's theme names as suggested tags. Shape, provenance and retrieval for each ($2.40 against a $1.2 estimate: writer prompts are 5k tokens per block).
+
+**What we learnt.**
+- The fair baseline is unchanged: the free writer with the tolerant parser writes 3,704 facts against 3,671 before, so the v1 ledger lost almost nothing to parsing; the store-enforced run did, because its listing format induced the drift.
+- Every store-enforced writer writes more facts than the free one (4,169–5,132 vs 3,704), cites every block, and connects the graph (giant share 1.0, evidence blocks reached by 3+ threads 0.98–1.00 vs 0.84). Titles only is the best writer: most facts (+39%), fewest threads (329 vs 1,516), slope 0.66. Showing the attached threads' content adds nothing over their titles and yields fewer facts.
+- Attaching after extraction keeps the facts (4,169) but under-attaches with 3 lexical candidates at τ 0.5 (972 threads, slope 0.88); theme tags as vocabulary anchors bring it to 549 threads. The a-posteriori path needs more candidates or a merge pass before it matches the title-anchored writer.
+- Retrieval on the 89 dev questions cannot separate the five graphs (single-fact coverage 0.613–0.625 vs flat 0.633; aggregation fidelity 0.47–0.53, intervals ±0.1). Titles-only shows +0.035 answer-key fidelity on single-fact questions [0, +0.087]. Structure is where these writers differ; whether structure moves accuracy needs the QA confirmation.
+
+**Next.** Titles-only becomes the writer for new ledgers. Then the batch structure search over its facts (regroupings at several thread counts, scored by retrieval at equal budget), and the QA confirmation on held-out with the graph against flat.
+
 ## 2026-10-02 — Facets of the theme level; the attachment gap was the parser
 
 **What.** Six facets of the theme level (generic grouping, domain, entity, activity, a facet inferred from half of each conversation's questions, and an oracle facet derived from their evidence), each evaluated on the other half of the questions, on c1–c10 and separately on c11–c15, at equal budget against the thread scan ($0.12 with the attachment replays). Replayed the blocks the store-enforced writer had left empty, with raw replies logged. Writer-bias variants (titles only; blind extraction and theme-tagged extraction, each with attachment after the fact) are running on c1–c5.

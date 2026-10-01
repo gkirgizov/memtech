@@ -38,7 +38,13 @@ ATTACH_TAU = 0.5
 FACT_CANDIDATES = 3  # threads a new fact is compared with when attached after extraction
 CONTINUES = "Does this stretch of the user's conversation continue the topic of this thread?"
 BELONGS = "Does this new fact belong in this thread?"
-MODES = ("enforced", "titles", "blind", "themes")
+MODES = (
+    "enforced",
+    "titles",
+    "blind",
+    "themes",
+    "free",
+)  # free = the v1 ledger prompt, all titles listed
 BLIND_PROMPT = (
     "You keep a ledger of the topics in a long conversation between a user and their AI "
     "assistant.{tags}\n\nNew messages ({date}):\n{messages}\n\n"
@@ -199,7 +205,11 @@ async def build(
                 for r in proxy:
                     if seen_blocks[conv].get(r["block"], 10**9) < seen_blocks[conv][key]:
                         threads[r["thread"]].append(r)
-            if mode in ("blind", "themes"):
+            if mode == "free":  # the v1 writer: every existing title listed, no store attachment
+                listing = "\n".join(f"- {x}" for x in threads) or "(none yet)"
+                prompt = ledger.PROMPT.format(threads=listing, date=msgs[0].date, messages=view)
+                cands, attached = [], []
+            elif mode in ("blind", "themes"):
                 tags = ""
                 if mode == "themes" and conv in tags_of:
                     tags = f" Suggested tags: {tags_of[conv]}."
