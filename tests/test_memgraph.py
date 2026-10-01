@@ -96,7 +96,7 @@ def test_structure(xp):
 
 def test_walk_reaches_gold_without_session_scan():
     g, q = _graph()
-    cfg = walk.Config(sessions=None, topic_k=1, lexical_k=3, block_min=1)
+    cfg = walk.Config(sessions=None, thread_k=1, lexical_k=3, block_min=1)
     res = asyncio.run(walk.recall(g, q, Stub(), cfg))
     assert g.index["c1s1_3"] in res.messages_shown
     assert res.blocks_opened == [g.index["block:c1s1_0"]]
@@ -114,7 +114,7 @@ def test_gate_empties_context():
         async def score(self, g, q, level, nodes):
             return dict.fromkeys(nodes, 0.05)
 
-    res = asyncio.run(walk.recall(g, q, Low(), walk.Config(sessions=None, topic_k=1, lexical_k=3)))
+    res = asyncio.run(walk.recall(g, q, Low(), walk.Config(sessions=None, thread_k=1, lexical_k=3)))
     assert res.empty and not res.messages_shown and walk.context_text(g, q, res) == ""
 
 

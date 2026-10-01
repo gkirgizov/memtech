@@ -32,11 +32,11 @@ from .store import Graph
 
 CONFIGS: dict[str, walk.Config | None] = {
     "flat": None,
-    "temporal": walk.Config(topic_k=None, lexical_k=None),
-    "lexical": walk.Config(sessions=None, topic_k=None),
-    "lexical50": walk.Config(sessions=None, topic_k=None, lexical_k=50),
-    "temporal+lexical": walk.Config(topic_k=None),
-    "topic+lexical": walk.Config(sessions=None),
+    "temporal": walk.Config(thread_k=None, lexical_k=None),
+    "lexical": walk.Config(sessions=None, thread_k=None),
+    "lexical50": walk.Config(sessions=None, thread_k=None, lexical_k=50),
+    "temporal+lexical": walk.Config(thread_k=None),
+    "threads+lexical": walk.Config(sessions=None),
     "all": walk.Config(),
     "all-fixed-share": walk.Config(share_per_thread=None),
     "all-no-widen": walk.Config(widen=None),

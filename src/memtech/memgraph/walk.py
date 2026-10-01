@@ -1,7 +1,7 @@
 """Recall as parallel walks over the index graph, merged under one budget.
 
 Feeders run concurrently and each proposes candidate blocks: the temporal walk (session screen →
-blocks of the opened sessions), the topic walk (threads the filter rates relevant → the blocks
+blocks of the opened sessions), the thread feeder (threads the filter rates relevant → the blocks
 their facts came from) and the lexical feeder (BM25 top messages → their blocks). Block heads of
 the candidates are scored, the opened blocks' messages are scored, and the context is filled by
 calibrated probability: a standing-rules slot, relevant threads in full, then messages. An empty
@@ -197,8 +197,8 @@ class Config:
     """Defaults chosen on BEAM-1M dev single-fact coverage (see evaluate.py's sweep)."""
 
     sessions: float | None = 0.2  # share of sessions the screen opens; None = no temporal walk
-    topic_k: int | None = 5  # threads whose provenance blocks become candidates; None = off
-    topic_tau: float = 0.5  # threads shown in full in the context
+    thread_k: int | None = 5  # threads whose provenance blocks become candidates; None = off
+    thread_tau: float = 0.5  # threads shown in full in the context
     lexical_k: int | None = 20  # BM25 messages fed as candidates; None = off
     block_tau: float = 0.5
     block_min: int = 4
@@ -281,14 +281,14 @@ async def recall(g: Graph, q: data.Question, scorer: Scorer, cfg: Config) -> Res
             res.sessions_opened = ranked[: max(1, round(cfg.sessions * len(ranked)))]
         candidates.update(g.children("child", res.sessions_opened))
 
-    async def topic() -> None:
+    async def thread() -> None:
         threads = [t for t in g.of_kind("thread") if len(g.payload[t].facts) >= ledger.MIN_FACTS]
         if not threads:
             return
         pt = await scorer.score(g, q, "thread", threads)
         res.p_thread = pt
         res.tokens += est_tokens(g, "thread", list(pt))
-        top = sorted(pt, key=lambda k: -pt[k])[: cfg.topic_k]
+        top = sorted(pt, key=lambda k: -pt[k])[: cfg.thread_k]
         candidates.update(g.children("provenance", top))
 
     async def lexical() -> None:
@@ -300,8 +300,8 @@ async def recall(g: Graph, q: data.Question, scorer: Scorer, cfg: Config) -> Res
     feeders = []
     if cfg.sessions is not None:
         feeders.append(temporal())
-    if cfg.topic_k is not None:
-        feeders.append(topic())
+    if cfg.thread_k is not None:
+        feeders.append(thread())
     if cfg.lexical_k is not None:
         feeders.append(lexical())
     await asyncio.gather(*feeders)
@@ -309,7 +309,7 @@ async def recall(g: Graph, q: data.Question, scorer: Scorer, cfg: Config) -> Res
     if cfg.widen and max(res.p_message.values(), default=0.0) < cfg.gate:
         wide = Config(
             sessions=min(1.0, cfg.sessions * cfg.widen) if cfg.sessions else None,
-            topic_k=cfg.topic_k,
+            thread_k=cfg.thread_k,
             lexical_k=round(cfg.lexical_k * cfg.widen) if cfg.lexical_k else None,
             block_min=round(cfg.block_min * cfg.widen),
             block_tau=cfg.block_tau,
@@ -351,7 +351,7 @@ def assemble(g: Graph, q: data.Question, res: Result, cfg: Config) -> None:
 
     top_m = max(res.p_message.values(), default=0.0)
     top_t = max(res.p_thread.values(), default=0.0)
-    if top_m < cfg.gate and top_t < cfg.topic_tau:
+    if top_m < cfg.gate and top_t < cfg.thread_tau:
         res.empty = True
         return
     rule_p = g.flags.get("rule", {})
@@ -363,7 +363,7 @@ def assemble(g: Graph, q: data.Question, res: Result, cfg: Config) -> None:
         res.rules_shown.append(m)
         used += len(g.item[m])
     size = 0
-    relevant = [t for t in res.p_thread if res.p_thread[t] >= cfg.topic_tau]
+    relevant = [t for t in res.p_thread if res.p_thread[t] >= cfg.thread_tau]
     share = cfg.thread_share
     if cfg.share_per_thread is not None:
         share = min(cfg.thread_share, cfg.share_per_thread * len(relevant))

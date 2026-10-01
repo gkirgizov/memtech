@@ -26,14 +26,14 @@ A memory is a growing graph with two layers. The **index** holds short items the
 
 **Read path** (`walk.py`). Three feeders run concurrently and each proposes blocks:
 - *temporal*: the trained session screen (filter P over session items + BM25 session evidence, fit on BEAM dev) opens the top 20% of sessions → their blocks;
-- *topic*: filter P over thread items → the provenance blocks of the top 5 threads;
+- *threads*: filter P over thread items (title, first and latest facts) → the provenance blocks of the top 5 threads;
 - *lexical*: BM25 top-20 messages → their blocks, and the messages themselves.
 
 Candidate blocks are scored by their heads; blocks above 0.5, at least 4, open; their messages plus the lexical hits are scored. Context = rules slot (2k) + threads with P ≥ 0.5 in full (≤ half the budget) + messages by P. Nothing above the gate → empty. Defaults were chosen on BEAM-1M dev single-fact coverage.
 
 ## Why it can scale
 
-Filter tokens per query at 1M, by term: sessions 10 × 1.35k ≈ 13k (grows with the number of sessions); threads 20–60 × 330 ≈ 7–20k (grows with threads, today linearly); lexical 0 (inverted index); blocks ≤ 10 × 354 ≈ 3.5k and messages 60–110 × 186 ≈ 11–20k (both bounded by the walk, not the history). The lexical-then-walk path is therefore **constant in history size** and already gives flat coverage on held-out (below). The temporal and topic feeders are the linear terms; they are optional and their value is measured per feeder. Making them sublinear is v2: hubs above threads (bounded top level, threads under them) and a lexical or dense candidate stage above sessions, both of which the graph accommodates as one more level.
+Filter tokens per query at 1M, by term: sessions 10 × 1.35k ≈ 13k (grows with the number of sessions); threads 20–60 × 330 ≈ 7–20k (grows with threads, today linearly); lexical 0 (inverted index); blocks ≤ 10 × 354 ≈ 3.5k and messages 60–110 × 186 ≈ 11–20k (both bounded by the walk, not the history). The lexical-then-walk path is therefore **constant in history size** and already gives flat coverage on held-out (below). The temporal and thread feeders are the linear terms; they are optional and their value is measured per feeder. Making them sublinear is v2: hubs above threads (bounded top level, threads under them) and a lexical or dense candidate stage above sessions, both of which the graph accommodates as one more level.
 
 ## Backend
 
