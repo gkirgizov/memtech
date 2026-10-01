@@ -97,6 +97,7 @@ async def build(
     estimate: bool = False,
 ) -> str:
     out = path(variant)
+    raw = out.with_name(f"{out.stem}-raw.jsonl")
     done = {r["conv"] for r in load_rows(out)} if out.exists() else set()
     cost = {"jev_tokens": 0, "writer_in": 0, "writer_out": 0, "blocks": 0}
     http = None
@@ -178,6 +179,10 @@ async def build(
                 previous = cands[:MAX_ATTACH]
                 continue
             reply = await write(prompt)
+            with raw.open(
+                "a"
+            ) as fh:  # raw replies, so a block that yields nothing can be diagnosed
+                fh.write(json.dumps({"conv": conv, "block": key, "reply": reply}) + "\n")
             previous = []
             for line in reply.splitlines():
                 title, sep, fact = line.strip().strip("`").partition("||")
