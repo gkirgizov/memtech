@@ -55,7 +55,7 @@ class SystemOne:
         self.sem = asyncio.Semaphore(concurrency)
         self.salt = cache_salt
         cache_path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(cache_path)
+        self.db = sqlite3.connect(cache_path, timeout=60)  # concurrent runs share it
         self.db.execute("create table if not exists r (k text primary key, v text)")
 
     def _key(self, state, questions) -> str:

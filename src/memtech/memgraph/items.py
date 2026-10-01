@@ -159,47 +159,65 @@ async def threads(variant: str, client: SystemOne, shapes: Sequence[str], only=(
     return report(rows)
 
 
+INFER = (
+    "Below are questions a user later asked their AI assistant about these conversations, and "
+    "the titles of the topic threads in the conversations. Propose at most {n} themes (short "
+    "names a person would use as tags) that would let a system find the threads needed for "
+    "questions like these, then assign every title to exactly one theme. Output one line per "
+    "theme: `<theme> || <title>; <title>; ...` using the titles verbatim. Output only these "
+    "lines.\n\nQuestions:\n{questions}\n\nThread titles:\n{titles}"
+)
+
+
 def themes_path(variant: str, facet: str):
     name = f"themes-{variant}.jsonl" if facet == "generic" else f"themes-{variant}-{facet}.jsonl"
     return RESULTS / name
 
 
 async def group_titles(
-    variant: str, model: str, key_env: str, n: int = 20, facet: str = "generic"
+    variant: str,
+    model: str,
+    key_env: str,
+    n: int = 20,
+    facet: str = "generic",
+    build_half: int | None = None,
 ) -> dict:
-    out = themes_path(variant, facet)
+    """`facet` names an a-priori grouping instruction, or "inferred": the grouping is asked for
+    with the wording of one half of the conversation's questions (never their answers)."""
+    name = f"inferred{build_half}" if facet == "inferred" else facet
+    out = themes_path(variant, name)
     done = {r["conv"]: r for r in load_rows(out)} if out.exists() else {}
     headers = {"Authorization": f"Bearer {os.environ[key_env]}"}
     async with httpx.AsyncClient(
         base_url="https://openrouter.ai/api/v1", headers=headers, timeout=180
     ) as http:
-        for conv, (g, _) in build.load_all(variant).items():
+        for conv, (g, qs) in build.load_all(variant).items():
             if conv in done:
                 continue
             titles = [g.payload[t].title for t in scored_threads(g)]
+            if facet == "inferred":
+                asked = [q.question for i, q in enumerate(qs) if i % 2 == build_half]
+                content = INFER.format(n=n, questions="\n".join(asked), titles="\n".join(titles))
+            else:
+                content = GROUP.format(n=n, facet=FACETS[facet], titles="\n".join(titles))
             body = {
                 "model": model,
                 "temperature": 0,
                 "max_tokens": 2000,
-                "messages": [
-                    {
-                        "role": "user",
-                        "content": GROUP.format(n=n, facet=FACETS[facet], titles="\n".join(titles)),
-                    }
-                ],
+                "messages": [{"role": "user", "content": content}],
             }
             resp = await http.post("/chat/completions", json=body)
             resp.raise_for_status()
             themes: dict[str, list[str]] = {}
             placed = set()
             for line in resp.json()["choices"][0]["message"]["content"].splitlines():
-                name, sep, rest = line.strip().strip("`").partition("||")
+                name_, sep, rest = line.strip().strip("`").partition("||")
                 if not sep:
                     continue
                 members = [x.strip() for x in rest.split(";") if x.strip() in titles]
                 members = [m for m in members if m not in placed]
                 if members:
-                    themes[name.strip(" -*")] = members
+                    themes[name_.strip(" -*")] = members
                     placed.update(members)
             rest_titles = [t for t in titles if t not in placed]
             if rest_titles:
@@ -208,7 +226,7 @@ async def group_titles(
             with out.open("a") as fh:
                 fh.write(json.dumps(done[conv]) + "\n")
             print(
-                f"[themes/{facet}] {conv}: {len(themes)} themes over {len(titles)} threads",
+                f"[themes/{name}] {conv}: {len(themes)} themes over {len(titles)} threads",
                 file=sys.stderr,
             )
     return done
@@ -271,16 +289,18 @@ async def themes(
     facets: Sequence[str],
     eval_half: int | None = None,
     top_k: int = 3,
+    only: Sequence[str] = (),
 ) -> str:
     """Per facet: theme AUROC, evidence blocks under the top-k themes' threads, the same count of
     top threads by thread score (equal budget), tokens. Across facets: the union of the top-k
     themes' threads, and the normalized mutual information between facet partitions."""
     grouped = {}
+    build_half = 1 - eval_half if eval_half is not None else 0
     for f in facets:
         if f == "oracle":
-            grouped[f] = oracle_facet(variant, 1 - eval_half if eval_half is not None else 0)
+            grouped[f] = oracle_facet(variant, build_half)
         else:
-            grouped[f] = await group_titles(variant, model, key_env, facet=f)
+            grouped[f] = await group_titles(variant, model, key_env, facet=f, build_half=build_half)
     thread_scores = {
         r["qid"]: r["scores"] for r in load_rows(RESULTS / f"{variant}-ledger-jev.jsonl")
     }
@@ -291,6 +311,8 @@ async def themes(
     for f in facets:
         score_rows[f].write_text("")
     for conv, (g, qs) in build.load_all(variant).items():
+        if only and conv not in only:
+            continue
         by_title = {g.payload[t].title: t for t in scored_threads(g)}
         block_of = g.parent_of()
         members = {}
@@ -396,7 +418,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     if a.what == "threads":
         print(asyncio.run(threads(a.variant, client, a.shapes, a.only)))
     else:
-        out = themes(a.variant, client, a.writer, a.key_env, a.facets, a.eval_half, a.top_k)
+        out = themes(a.variant, client, a.writer, a.key_env, a.facets, a.eval_half, a.top_k, a.only)
         print(asyncio.run(out))
 
 
