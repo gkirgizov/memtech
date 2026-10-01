@@ -48,6 +48,13 @@ LEDGER = [
     },
     {
         "conv": "c1",
+        "thread": "Move",
+        "date": "2024-01-02",
+        "fact": "starts work there in June",
+        "block": "c1s1_0",
+    },
+    {
+        "conv": "c1",
         "thread": "Pasta",
         "date": "2024-01-01",
         "fact": "cooks pasta often",

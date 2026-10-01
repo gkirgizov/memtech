@@ -38,6 +38,8 @@ CONFIGS: dict[str, walk.Config | None] = {
     "temporal+lexical": walk.Config(topic_k=None),
     "topic+lexical": walk.Config(sessions=None),
     "all": walk.Config(),
+    "all-fixed-share": walk.Config(share_per_thread=None),
+    "all-no-widen": walk.Config(widen=None),
 }
 SETS = {"dev": lambda c: c <= 5, "held-out": lambda c: c > 5}
 
@@ -71,6 +73,15 @@ def covered(g: Graph, q: data.Question, res: walk.Result) -> tuple[float, float]
     return len(gold & shown) / len(gold), len(with_threads) / len(gold)
 
 
+def fidelity(g: Graph, q: data.Question, res: walk.Result) -> float | None:
+    """Share of the answer's key facts (numbers, names) present in the context text."""
+    keys = offline.answer_keys(q)
+    if not keys:
+        return None
+    text = walk.context_text(g, q, res).lower()
+    return sum(k in text for k in keys) / len(keys)
+
+
 def make_scorer(variant: str, live: bool, ledger_name: str = "ledger") -> walk.Scorer:
     if not live:
         return walk.Cached(variant, ledger_name)
@@ -86,6 +97,7 @@ async def compare(
     ledger_name: str = "ledger",
     limit: int | None = None,
     only: Sequence[str] = (),
+    by_type: bool = False,
 ) -> str:
     scorer = make_scorer(variant, live, ledger_name)
     graphs = build.load_all(variant, ledger_name)
@@ -100,6 +112,8 @@ async def compare(
                 continue
             seen += 1
             group = "aggregation" if q.qtype in offline.AGGREGATION else "single-fact"
+            if by_type:
+                group = q.qtype
             split = "dev" if SETS["dev"](offline.conv(q.qid)) else "held-out"
             per_cfg: dict[str, dict] = {}
             for name in configs:
@@ -118,22 +132,25 @@ async def compare(
                     r[f"cov{b // 1000}k"].append(c)
                     r[f"cov{b // 1000}k+threads"].append(ct)
                 res = out[budgets[0]]
+                r["fidelity"].append(fidelity(g, q, res))
                 r["blocks"].append(len(res.blocks_opened))
                 r["scored"].append(len(res.p_message))
                 r["tokens"].append(res.tokens)
                 r["empty"].append(float(res.empty))
+                r["widened"].append(float(res.widened))
                 r["qid"].append(q.qid)
     lines = [stats.one_line({c: stats.shape(g) for c, (g, _) in graphs.items()})]
-    cols = [f"cov{b // 1000}k" for b in budgets] + [f"cov{budgets[0] // 1000}k+threads"]
+    cols = [f"cov{b // 1000}k" for b in budgets] + [f"cov{budgets[0] // 1000}k+threads", "fidelity"]
+    groups = sorted({k[1] for k in rows}) if by_type else ["single-fact", "aggregation"]
     for split in ("dev", "held-out"):
-        for group in ("single-fact", "aggregation"):
+        for group in groups:
             ref = rows.get((split, group, "flat"))
             if not ref:
                 continue
             lines.append(f"\n## {variant} {split}, {group}")
-            tail = " | blocks | msgs scored | tokens (×flat) | empty"
+            tail = " | blocks | msgs scored | tokens (×flat) | empty | widened"
             lines.append("config | n | " + " | ".join(cols) + tail)
-            lines.append(" | ".join("---" for _ in range(len(cols) + 6)))
+            lines.append(" | ".join("---" for _ in range(len(cols) + 7)))
             ref_idx = {qid: i for i, qid in enumerate(ref["qid"])}
             for name in configs:
                 r = rows.get((split, group, name))
@@ -143,9 +160,13 @@ async def compare(
                 n = len(shared)
                 cells = []
                 for c in cols:
-                    v = [r[c][i] for i in shared]
-                    rv = [ref[c][ref_idx[r["qid"][i]]] for i in shared]
-                    mean = sum(v) / n
+                    pairs = [(r[c][i], ref[c][ref_idx[r["qid"][i]]]) for i in shared]
+                    pairs = [(a, b) for a, b in pairs if a is not None and b is not None]
+                    if not pairs:
+                        cells.append("—")
+                        continue
+                    v, rv = [a for a, _ in pairs], [b for _, b in pairs]
+                    mean = sum(v) / len(v)
                     if name == "flat":
                         cells.append(f"{mean:.3f}")
                     else:
@@ -158,6 +179,7 @@ async def compare(
                     f"{sum(r['scored']) / n:.0f}",
                     f"{tok / 1000:.0f}k ({tok / ftok:.2f}×)",
                     f"{sum(r['empty']) / n:.2f}",
+                    f"{sum(r['widened']) / n:.2f}",
                 ]
                 lines.append(f"{name} | {n} | " + " | ".join(cells))
     if missing:
@@ -222,10 +244,17 @@ def main(argv: Sequence[str] | None = None) -> None:
     ap.add_argument("--ledger", default="ledger", help="ledger file prefix, e.g. ledger2")
     ap.add_argument("--limit", type=int, help="first n scorable questions, for cost control")
     ap.add_argument("--only", nargs="*", default=(), help="conversation keys, e.g. c1 c6")
+    ap.add_argument("--by-type", action="store_true", help="group by question type")
     a = ap.parse_args(argv)
     if a.what == "compare":
         out = compare(
-            a.variant, a.configs, live=a.live, ledger_name=a.ledger, limit=a.limit, only=a.only
+            a.variant,
+            a.configs,
+            live=a.live,
+            ledger_name=a.ledger,
+            limit=a.limit,
+            only=a.only,
+            by_type=a.by_type,
         )
     else:
         out = qa_rows(a.variant, a.config, a.budget, a.live, a.ledger)

@@ -10,6 +10,7 @@ Budget ceiling: $1000. Mid-case plan: $425–635.
 | 2026-09-26 | dmm-d1 | QA for Jev arm (test) | Prime Inference | gpt-6-luna + gpt-5-mini judge | — | 0.44 | dmm-d1-qa-* |
 | 2026-10-01 | dmm-d8 | Plan v3: held-out routing, block-item combo, LoCoMo Jev + session items, rules on LongMemEval, ledger build + thread scoring, LoCoMo QA (2 protocols) | OpenRouter | typesafe/jev-1.13, gemini-2.5-flash-lite, gpt-4o-mini | — | 9.10 | dmm-d8-* |
 | 2026-10-01 | dmm-d8 | Ledger QA on aggregation questions (2 arms × 60) | Prime Inference | gpt-6-luna + gpt-4.1-mini | — | 0.76 | dmm-d8-ledger-qa |
+| 2026-10-01 | dmm-g1 | Memory graph step 1: thread scores for 209 single-fact questions (2.75M Jev tokens) | OpenRouter | typesafe/jev-1.13 | — | 0.12 | dmm-g1-threads-single |
 | 2026-09-30 | dmm-d7 | Plan v2 offline: held-out 1M flat pass, index samples, rule flags, supersession/conflict probes, notes v2, gists, live routing | OpenRouter | typesafe/jev-1.13, gemini-2.5-flash-lite | — | 5.40 | dmm-d7-* |
 | 2026-09-27 | dmm-d6 | Multi-fact hypotheses A-D: budget sweep, notes/exchange-notes/oracle-no-reply QA, timeline QA | Prime Inference | gpt-6-luna + gpt-4.1-mini | — | 7.26 | dmm-d6-qa-* |
 | 2026-09-27 | dmm-d6 | Notes, digests, second pass, digest scoring | OpenRouter | gemini-2.5-flash-lite, typesafe/jev-1.13 | — | 1.36 | dmm-d6-notes-beam, dmm-d6-digest-beam-1m5, dmm-d6-second-beam-100k |
@@ -18,7 +19,7 @@ Budget ceiling: $1000. Mid-case plan: $425–635.
 | 2026-09-26 | dmm-d4 | BEAM: Jev flat 100K (all) and 1M (5 conv), session-head and block scans | OpenRouter | typesafe/jev-1.13 | — | 1.10 | dmm-d4-beam-* |
 | 2026-09-26 | dmm-d1 | Kev-0.8B flat pass + supersession probe, local MLX | Mac (M5 Pro) | — | ~1 | 0.00 | dmm-d1-kev08b-flat-s-turn, dmm-d2-kev08b-supersede |
 
-**Running total: $32.40** (OpenRouter Jev figures are token-count estimates at $0.042/M)
+**Running total: $32.52** (OpenRouter Jev figures are token-count estimates at $0.042/M)
 
 ## Projected $/run (P1 gate — fill from measured tokens/sec before any P3 launch)
 

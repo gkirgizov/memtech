@@ -204,9 +204,11 @@ class Config:
     block_min: int = 4
     budget: int = 16000
     thread_share: float = 0.5  # of the budget threads may take
+    share_per_thread: float | None = 0.1  # each relevant thread adds this much, to thread_share
     rules_chars: int = 2000
     rules_tau: float = 0.5
     gate: float = 0.3
+    widen: float | None = 2.5  # before an empty context, widen every feeder by this factor once
 
 
 @dataclass
@@ -222,6 +224,7 @@ class Result:
     messages_shown: list[int] = field(default_factory=list)
     tokens: int = 0
     empty: bool = False
+    widened: bool = False
 
     @property
     def ranked(self) -> list[int]:
@@ -302,19 +305,44 @@ async def recall(g: Graph, q: data.Question, scorer: Scorer, cfg: Config) -> Res
     if cfg.lexical_k is not None:
         feeders.append(lexical())
     await asyncio.gather(*feeders)
-
-    cand = sorted(candidates)
-    if cand:
-        pb = await scorer.score(g, q, "block", cand)
-        res.p_block = pb
-        res.tokens += est_tokens(g, "block", cand)
-        res.blocks_opened = expand(pb, cfg.block_tau, cfg.block_min)
-    to_score = sorted(set(g.children("child", res.blocks_opened)) | set(lexical_messages))
-    if to_score:
-        res.p_message = await scorer.score(g, q, "message", to_score)
-        res.tokens += est_tokens(g, "message", to_score)
+    await _blocks_and_messages(g, q, scorer, cfg, res, candidates, lexical_messages)
+    if cfg.widen and max(res.p_message.values(), default=0.0) < cfg.gate:
+        wide = Config(
+            sessions=min(1.0, cfg.sessions * cfg.widen) if cfg.sessions else None,
+            topic_k=cfg.topic_k,
+            lexical_k=round(cfg.lexical_k * cfg.widen) if cfg.lexical_k else None,
+            block_min=round(cfg.block_min * cfg.widen),
+            block_tau=cfg.block_tau,
+        )
+        res.widened = True
+        if wide.sessions is not None and res.p_session:
+            bm = await scorer.lexical(g, q)
+            p = _screen(g, res.p_session, bm)
+            ranked = sorted(p, key=lambda k: -p[k])
+            res.sessions_opened = ranked[: max(1, round(wide.sessions * len(ranked)))]
+            candidates.update(g.children("child", res.sessions_opened))
+        if wide.lexical_k is not None:
+            bm = await scorer.lexical(g, q)
+            top = sorted(bm, key=lambda k: -bm[k])[: wide.lexical_k]
+            lexical_messages.extend(top)
+            candidates.update(block_of[m] for m in top)
+        await _blocks_and_messages(g, q, scorer, wide, res, candidates, lexical_messages)
     assemble(g, q, res, cfg)
     return res
+
+
+async def _blocks_and_messages(g, q, scorer, cfg, res, candidates, lexical_messages) -> None:
+    cand = sorted(candidates - set(res.p_block))
+    if cand:
+        pb = await scorer.score(g, q, "block", cand)
+        res.p_block.update(pb)
+        res.tokens += est_tokens(g, "block", cand)
+    res.blocks_opened = expand(res.p_block, cfg.block_tau, cfg.block_min)
+    wanted = set(g.children("child", res.blocks_opened)) | set(lexical_messages)
+    to_score = sorted(wanted - set(res.p_message))
+    if to_score:
+        res.p_message.update(await scorer.score(g, q, "message", to_score))
+        res.tokens += est_tokens(g, "message", to_score)
 
 
 def assemble(g: Graph, q: data.Question, res: Result, cfg: Config) -> None:
@@ -335,11 +363,13 @@ def assemble(g: Graph, q: data.Question, res: Result, cfg: Config) -> None:
         res.rules_shown.append(m)
         used += len(g.item[m])
     size = 0
-    for t in sorted(res.p_thread, key=lambda k: -res.p_thread[k]):
-        if res.p_thread[t] < cfg.topic_tau:
-            break
+    relevant = [t for t in res.p_thread if res.p_thread[t] >= cfg.topic_tau]
+    share = cfg.thread_share
+    if cfg.share_per_thread is not None:
+        share = min(cfg.thread_share, cfg.share_per_thread * len(relevant))
+    for t in sorted(relevant, key=lambda k: -res.p_thread[k]):
         text = thread_text(g, t)
-        if size + len(text) > cfg.budget * cfg.thread_share:
+        if size + len(text) > cfg.budget * share:
             continue
         res.threads_shown.append(t)
         size += len(text) + 2
@@ -382,6 +412,7 @@ def summary(res: Result) -> dict:
         "rules_shown": len(res.rules_shown),
         "tokens": res.tokens,
         "empty": res.empty,
+        "widened": res.widened,
     }
 
 
