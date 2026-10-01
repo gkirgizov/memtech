@@ -2,6 +2,18 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-10-01 (late) — Components measured alone: thread items, the question, a theme level
+
+**What.** Measured the thread item as an index item in three shapes under two questions, and a theme level made by grouping each conversation's thread titles once (`memgraph.items`, $0.59 against a $0.3 estimate: both questions were run on the full shape). Built the theme cascade into the thread feeder and compared it offline. Started `docs/components.md`, the versioned map of every intervention surface. Total ≈ $33.49.
+
+**What we learnt.**
+- Thread items route poorly whatever their shape: AUROC 0.68 with the title alone, 0.72 with first and latest facts, 0.73 with the full thread, against 0.80–0.85 for block heads; the top 5 threads reach 0.56–0.65 of evidence blocks at 2k–17k tokens per query. Shape buys little and costs eightfold. Threads stay in the design as condensed context for aggregation questions, not as a router.
+- The question matters a little: "is the question about this thread's topic" beats the relevance wording by +0.03 AUROC on single-fact questions and nothing on aggregation.
+- A theme level routes as well as threads at an eighth of the cost: 13.7 themes per conversation, AUROC 0.71 (0.66 on aggregation, above any thread shape) at 1.1k tokens per query; the top 3 themes hold 26% of the threads and reach 0.69 / 0.54 of single-fact / aggregation evidence blocks. Scanning only their threads cuts thread items scored from 44 to 12 (top 3) or 19 (top 5) with no change on single-fact questions and a small, insignificant loss on aggregation (fidelity 0.60 → 0.59). Themes are bounded by construction, so the thread scan stops growing with thread count; the session scan (13.5k tokens at 1M) is now the only term that grows with history.
+- Caveats: the themes were grouped in one batch per conversation, not assigned as threads are born; labels for themes are easier than for threads (a theme covers more blocks), so AUROC is not comparable across levels and the top-k coverage is the fairer figure.
+
+**Next.** Assign themes at write time (a new thread joins the best theme or opens one; bounded count); separate extraction from attachment in the writer; then QA confirmation.
+
 ## 2026-10-01 (night) — Memory graph: shape metrics, steps 1–2 online, what they say to improve
 
 **What.** Added graph-shape metrics (size, hub and degree distributions, block-projection connectivity, small-world factor, thread growth slope) printed with every comparison. Ran step 1 (thread scores for the 209 single-fact questions, $0.12) and step 2 (store-enforced attachment on c1, c6, c13, $0.35 against a $0.15 estimate; thread scores on the new ledger $0.03). Two offline fixes followed step 1 and are now defaults. Total ≈ $32.90.

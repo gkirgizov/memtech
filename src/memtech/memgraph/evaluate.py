@@ -38,6 +38,8 @@ CONFIGS: dict[str, walk.Config | None] = {
     "temporal+lexical": walk.Config(thread_k=None),
     "threads+lexical": walk.Config(sessions=None),
     "all": walk.Config(),
+    "all-themes3": walk.Config(theme_k=3),
+    "all-themes5": walk.Config(theme_k=5),
     "all-fixed-share": walk.Config(share_per_thread=None),
     "all-no-widen": walk.Config(widen=None),
 }
@@ -135,6 +137,7 @@ async def compare(
                 r["fidelity"].append(fidelity(g, q, res))
                 r["blocks"].append(len(res.blocks_opened))
                 r["scored"].append(len(res.p_message))
+                r["threads_scored"].append(len(res.p_thread))
                 r["tokens"].append(res.tokens)
                 r["empty"].append(float(res.empty))
                 r["widened"].append(float(res.widened))
@@ -148,9 +151,9 @@ async def compare(
             if not ref:
                 continue
             lines.append(f"\n## {variant} {split}, {group}")
-            tail = " | blocks | msgs scored | tokens (×flat) | empty | widened"
+            tail = " | blocks | msgs scored | threads scored | tokens (×flat) | empty | widened"
             lines.append("config | n | " + " | ".join(cols) + tail)
-            lines.append(" | ".join("---" for _ in range(len(cols) + 7)))
+            lines.append(" | ".join("---" for _ in range(len(cols) + 8)))
             ref_idx = {qid: i for i, qid in enumerate(ref["qid"])}
             for name in configs:
                 r = rows.get((split, group, name))
@@ -177,6 +180,7 @@ async def compare(
                 cells += [
                     f"{sum(r['blocks']) / n:.1f}",
                     f"{sum(r['scored']) / n:.0f}",
+                    f"{sum(r['threads_scored']) / n:.0f}",
                     f"{tok / 1000:.0f}k ({tok / ftok:.2f}×)",
                     f"{sum(r['empty']) / n:.2f}",
                     f"{sum(r['widened']) / n:.2f}",

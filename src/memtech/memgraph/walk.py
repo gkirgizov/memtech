@@ -26,7 +26,7 @@ from memtech.dmm.tree import GIST_RELEVANCE, labelled
 
 from .store import Graph, Thread
 
-LEVELS = ("message", "block", "session", "thread")
+LEVELS = ("message", "block", "session", "thread", "theme")
 BLOCK_LABEL = "The openings of consecutive messages the user sent"
 
 
@@ -53,7 +53,7 @@ def wrap(g: Graph, level: str, node: int) -> str:
         return f"{item_block(data.Item(g.ids[node], '', text, date))}\n\n{RELEVANCE}"
     if level == "block":
         return f"{labelled(BLOCK_LABEL, date, text)}\n\n{GIST_RELEVANCE}"
-    return f"{text}\n\n{ledger.RELEVANCE}"
+    return f"{text}\n\n{ledger.RELEVANCE}"  # thread and theme items
 
 
 def est_tokens(g: Graph, level: str, nodes: Sequence[int]) -> int:
@@ -68,6 +68,7 @@ class Cached:
         "block": "{v}-route-h1.jsonl",
         "session": "{v}-shead-jev.jsonl",
         "thread": "{v}-ledger-jev.jsonl",
+        "theme": "{v}-graph-theme.jsonl",
         "lexical": "{v}-turn-bm25-norm.jsonl",
     }
 
@@ -86,15 +87,17 @@ class Cached:
         s = self.rows[level].get(q.qid)
         if s is None:
             raise MissingScores(level, q.qid, len(nodes))
+        conv = canon(q.turns[0].id).split("s")[0]
         if level == "thread":
-            conv = canon(q.turns[0].id).split("s")[0]
             by_node = {g.index.get(f"{conv}/{t}"): p for t, p in s.items()}
+        elif level == "theme":
+            by_node = {g.index.get(f"{conv}/theme/{t}"): p for t, p in s.items()}
         elif level == "block":
             by_node = {g.index.get(f"block:{canon(k)}"): p for k, p in s.items()}
         else:
             by_node = {g.index.get(canon(k)): p for k, p in s.items()}
         out = {n: by_node[n] for n in nodes if n in by_node}
-        if len(out) < len(nodes) and level != "thread":  # threads: thin ones were never scored
+        if len(out) < len(nodes) and level not in ("thread", "theme"):  # thin threads unscored
             raise MissingScores(level, q.qid, len(nodes) - len(out))
         return out
 
@@ -187,6 +190,8 @@ def _row_key(g: Graph, level: str, node: int) -> str:
     nid = g.ids[node]
     if level == "block":
         return nid.removeprefix("block:")
+    if level == "theme":
+        return nid.split("/theme/", 1)[1]
     if level == "thread":
         return nid.split("/", 1)[1]
     return nid
@@ -198,6 +203,7 @@ class Config:
 
     sessions: float | None = 0.2  # share of sessions the screen opens; None = no temporal walk
     thread_k: int | None = 5  # threads whose provenance blocks become candidates; None = off
+    theme_k: int | None = None  # open only the threads under the top-k themes; None = scan all
     thread_tau: float = 0.5  # threads shown in full in the context
     lexical_k: int | None = 20  # BM25 messages fed as candidates; None = off
     block_tau: float = 0.5
@@ -217,6 +223,8 @@ class Result:
     p_block: dict[int, float] = field(default_factory=dict)
     p_session: dict[int, float] = field(default_factory=dict)
     p_thread: dict[int, float] = field(default_factory=dict)
+    p_theme: dict[int, float] = field(default_factory=dict)
+    themes_opened: list[int] = field(default_factory=list)
     sessions_opened: list[int] = field(default_factory=list)
     blocks_opened: list[int] = field(default_factory=list)
     threads_shown: list[int] = field(default_factory=list)
@@ -283,6 +291,14 @@ async def recall(g: Graph, q: data.Question, scorer: Scorer, cfg: Config) -> Res
 
     async def thread() -> None:
         threads = [t for t in g.of_kind("thread") if len(g.payload[t].facts) >= ledger.MIN_FACTS]
+        themes = g.of_kind("theme")
+        if cfg.theme_k is not None and themes:
+            pth = await scorer.score(g, q, "theme", themes)
+            res.p_theme = pth
+            res.tokens += est_tokens(g, "theme", list(pth))
+            top = sorted(pth, key=lambda k: -pth[k])[: cfg.theme_k]
+            res.themes_opened = top
+            threads = sorted(set(threads) & set(g.children("member", top)))
         if not threads:
             return
         pt = await scorer.score(g, q, "thread", threads)
@@ -409,6 +425,8 @@ def summary(res: Result) -> dict:
         "blocks_opened": len(res.blocks_opened),
         "messages_scored": len(res.p_message),
         "threads_shown": len(res.threads_shown),
+        "threads_scored": len(res.p_thread),
+        "themes_opened": len(res.themes_opened),
         "rules_shown": len(res.rules_shown),
         "tokens": res.tokens,
         "empty": res.empty,

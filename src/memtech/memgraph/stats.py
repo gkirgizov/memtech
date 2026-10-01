@@ -45,7 +45,7 @@ def shape(g: Graph) -> dict:
         "facts": sum(facts.values()),
         "threads_3plus": sum(v >= 3 for v in facts.values()),
         "hubs_10plus": sum(v >= HUB for v in facts.values()),
-        "categories": None,  # no level above threads yet
+        "categories": len(g.of_kind("theme")) or None,
         "rules_flagged": sum(p >= 0.5 for p in g.flags.get("rule", {}).values()),
     }
     sizes = sorted(facts.values())

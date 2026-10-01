@@ -8,8 +8,8 @@ from typing import Any
 
 from . import arrays
 
-KINDS = ("message", "block", "session", "thread")
-EDGES = ("child", "provenance")  # session→block→message; thread→block
+KINDS = ("message", "block", "session", "thread", "theme")
+EDGES = ("child", "provenance", "member")  # session→block→message; thread→block; theme→thread
 
 
 @dataclass

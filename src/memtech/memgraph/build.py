@@ -11,7 +11,7 @@ from collections import defaultdict
 
 from memtech.dmm import data, ledger, rules
 from memtech.dmm.need import canon
-from memtech.dmm.run import HEAD, SESSION_HEAD, blocks, load_rows
+from memtech.dmm.run import HEAD, RESULTS, SESSION_HEAD, blocks, load_rows
 
 from .store import Graph, Message, Thread
 
@@ -36,8 +36,17 @@ def block_id(key: str) -> str:
     return f"block:{key}"
 
 
+THEME_CAP = 600  # chars of a theme item, as measured in items.py
+
+
 def build(
-    variant: str, conv: str, q: data.Question, ledger_rows=None, rule_rows=None, xp=None
+    variant: str,
+    conv: str,
+    q: data.Question,
+    ledger_rows=None,
+    rule_rows=None,
+    xp=None,
+    theme_rows=None,
 ) -> Graph:
     g = Graph(xp) if xp is not None else Graph()
     by_session: dict[str, list[data.Item]] = defaultdict(list)
@@ -82,6 +91,20 @@ def build(
         path = rules.rules_path(variant)
         rule_rows = load_rows(path) if path.exists() else []
     g.flags["rule"] = {g.index[r["id"]]: r["rule"] for r in rule_rows if r["id"] in g.index}
+    if theme_rows is None:
+        path = RESULTS / f"themes-{variant}.jsonl"
+        theme_rows = load_rows(path) if path.exists() else []
+    for r in theme_rows:
+        if r["conv"] != conv:
+            continue
+        for name, titles in r["themes"].items():
+            members = [g.index[thread_id(conv, t)] for t in titles if thread_id(conv, t) in g.index]
+            if not members:
+                continue
+            item = f"Theme: {name}\nThreads: " + "; ".join(titles)
+            node = g.add(f"{conv}/theme/{name}", "theme", item[:THEME_CAP])
+            for m in members:
+                g.link("member", node, m)
     return g
 
 
@@ -94,7 +117,9 @@ def load_all(variant: str, ledger_name: str = "ledger") -> dict[str, tuple[Graph
     lpath = ledger.path(variant).with_name(f"{ledger_name}-{variant}.jsonl")
     lrows = load_rows(lpath) if lpath.exists() else []
     rrows = load_rows(rules.rules_path(variant)) if rules.rules_path(variant).exists() else []
+    tpath = RESULTS / f"themes-{variant}.jsonl"
+    trows = load_rows(tpath) if tpath.exists() else []
     out = {}
     for conv, qs in conversations(variant).items():
-        out[conv] = (build(variant, conv, qs[0], lrows, rrows), qs)
+        out[conv] = (build(variant, conv, qs[0], lrows, rrows, None, trows), qs)
     return out
