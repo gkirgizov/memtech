@@ -56,3 +56,6 @@ results/dmm/gists*.jsonl
 results/dmm/rules-*.jsonl
 results/dmm/ledger-*.jsonl
 results/dmm/locomo-*.jsonl
+results/dmm/ledger2-*
+results/dmm/*-graph-*.jsonl
+results/dmm/graph-stats-*.json

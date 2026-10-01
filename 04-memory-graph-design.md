@@ -69,6 +69,10 @@ The walk restricts candidates and so removes the crowding that fills a flat 16k 
 
 After 1–4: BEAM-10M with the lexical path only (its cost does not grow, so 3 conversations cost ≈ $0.05 plus a flat reference on one conversation ≈ $1.3), then hubs (v2 write path) if step 2 shows attachment alone does not bend the growth curve.
 
+## Status after steps 1–2 (2026-10-01)
+
+Graph shape is measured per experiment (`memgraph.stats`: size, hubs, degree distributions, block-projection connectivity, small-world factor, growth slope). Step 1: the topic feeder adds nothing for single-fact questions (no raw coverage, no answer-key fidelity), while threads add fidelity on aggregation questions (0.60 vs 0.50); the number of threads clearing 0.5 (median 1 vs 6) now sets the thread budget share, and a walk under the gate widens once before returning empty (held-out single-fact 0.647 vs flat 0.584 at 0.34× tokens). Step 2: store-enforced attachment bends thread growth (slopes 1.24/0.70/1.42 → 0.69/0.49/0.56 on c1/c6/c13, c1 from 15 components to 1) but the writer, shown only attached threads, writes 25–33% fewer facts on hub-forming conversations and their threads carry less answer content; extraction and attachment will be separated (the writer extracts every fact, the store attaches each). Spend for both steps $0.50.
+
 ## Not in v1
 
 Hubs above threads and thread splitting (a thread of 212 facts exists); supersession edges (typed probes were unreliable on BEAM); a dense or ANN top level; token-tensor items and the device port; notes v2 as message payload (a proven +0.02–0.07 that composes with everything here and is left out only to keep the first comparison clean).

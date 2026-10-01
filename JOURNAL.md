@@ -2,6 +2,19 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-10-01 (night) — Memory graph: shape metrics, steps 1–2 online, what they say to improve
+
+**What.** Added graph-shape metrics (size, hub and degree distributions, block-projection connectivity, small-world factor, thread growth slope) printed with every comparison. Ran step 1 (thread scores for the 209 single-fact questions, $0.12) and step 2 (store-enforced attachment on c1, c6, c13, $0.35 against a $0.15 estimate; thread scores on the new ledger $0.03). Two offline fixes followed step 1 and are now defaults. Total ≈ $32.90.
+
+**What we learnt.**
+- Shape, old ledger (median of 15): 313 threads over 92 blocks, 14 hubs, 68% one-fact threads, 17% of blocks cited by no thread, slope 0.90, 24 components, giant share 0.70, σ 2.4. Two regimes: five conversations where the writer reused titles (27–88 threads, giant share ≥ 0.94) and ten where it did not (300–590 threads, 23–86 components).
+- Topic routing adds nothing for single-fact questions: raw coverage −0.014 held-out (−0.053 dev), no answer-key fidelity gain in any type. Threads do carry answers for aggregation questions (fidelity 0.60 vs 0.50). The count of relevant threads separates the kinds (median 1 vs 6), so the thread budget share now grows with that count. A walk whose top message score is under the gate now widens every feeder once before returning empty: temporal questions emptied 15% of the time, now 5%; held-out single-fact coverage 0.647 vs flat 0.584 at 0.34× tokens.
+- Store-enforced attachment bends growth: slopes 1.24/0.70/1.42 → 0.69/0.49/0.56; c1 goes from 316 threads in 15 components to 94 threads in one; hubs rise; one-fact threads fall 0.61 → 0.37. Evidence blocks reached by threads stay ≥ 0.9 on single-fact. But the writer, shown only the attached threads and candidate titles, writes fewer facts on the conversations where it used to reuse titles (c6 974 → 650, c13 1133 → 848), leaves 47% of c13's blocks uncited, and the new threads carry less answer content on the eight held-out aggregation questions (fidelity 0.47 vs 0.62). Attachment and extraction should be separate: the writer extracts every fact, the store attaches each one.
+- The thread scan is the graph's largest read cost at 1M (19k of 54k tokens) and is linear in thread count; with slopes 0.5–0.7, a 10M history would carry 100–500 threads, so a level above threads is needed before BEAM-10M.
+- Estimates: the attachment estimate undercounted the writer's prompt (the earlier ledger was a poor proxy for candidate text); the thread-scan estimate was right ($0.09 → $0.12).
+
+**Next.** Separate extraction from attachment (writer writes all facts; Jev attaches each to one of the BM25-proposed threads or opens one), rerun on c6 and c13 (≈ $0.3); route by topic only when ≥ 3 threads clear 0.5 (free); then step 3 QA confirmation on held-out and step 4 LoCoMo transfer.
+
 ## 2026-10-01 (evening) — Memory graph v1: built offline, first verdicts, test plan
 
 **What.** Designed the graph memory (`04-memory-graph-design.md`) and built it as `memtech.memgraph`: an index graph (sessions → blocks → messages, topic threads with block provenance, rule flags) over a store, with three concurrent feeders (session screen, topic threads, BM25) that propose blocks, a walk that scores only what they reach, and one context filled by calibrated P. Scorers are a protocol: cached run rows for offline verdicts, the live filter with identical item texts (cache hits), or a hybrid that scores only missing levels and keeps the results. Store-enforced attachment for the write path is implemented with a cost estimator. No spend; unit tests pass.
