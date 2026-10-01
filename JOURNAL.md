@@ -2,6 +2,17 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-10-02 (evening) — Soft allocation over themes beats top-k; titles-only writer is the default
+
+**What.** Following the user's rule that budget-defining parameters be soft and confidence-weighted, compared theme policies at matched budget from cached scores (free): top-3 themes; themes above a threshold; a share of each theme's threads proportional to its probability; the same, normalized to a 30% budget. Reference: the same number of top threads by thread score. Titles-only is now the default writer. `docs/rnd-loop.md` records the loop for later automation.
+
+**What we learnt.**
+- Soft allocation beats hard top-k at the same budget by +0.02 to +0.09 (generic themes: single-fact 0.713 vs 0.689 at 29% of threads; aggregation 0.630 vs 0.543). On aggregation questions it reaches the full thread scan's coverage (0.67 vs 0.67) at 40% of its cost; on single-fact it still trails by 0.04–0.08. With question-derived (oracle) themes it beats the thread scan on aggregation (0.665 vs 0.629; normalized: 0.594 vs 0.513 at 15% of threads).
+- Thresholds on raw theme probabilities fail: P ≥ 0.5 opens almost nothing. Theme scores are low and uncalibrated at this level; normalization sidesteps it, calibration would fix it.
+- A question's evidence spans several themes; the ceiling I quoted (81% inside one build theme) was a hard-partition artifact, which is why the soft policy recovers coverage the top-k policy lost.
+
+**Next.** Soft allocation as the cascade default (and soft knobs at the thread and block levels: no minimums, τ with widening); calibrate theme probabilities; then the end-to-end contrastive setup with hard and soft divisions, starting from the structural half (batch regroupings of the titles-only facts at equal budget).
+
 ## 2026-10-02 (later) — Writer variants on c1–c5: what the writer sees decides the graph, not the facts
 
 **What.** Five writers over the same 439 blocks with the tolerant parser: the free v1 prompt (all titles listed), store-enforced with thread content shown, titles only, blind extraction with each fact attached afterwards by the filter among 3 lexical candidates, and blind extraction with the conversation's theme names as suggested tags. Shape, provenance and retrieval for each ($2.40 against a $1.2 estimate: writer prompts are 5k tokens per block).

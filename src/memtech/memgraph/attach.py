@@ -390,7 +390,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     ap.add_argument("--conv", default="c13")
     ap.add_argument("--limit", type=int, default=20)
     ap.add_argument("--any", action="store_true", help="replay the first blocks, not only empty")
-    ap.add_argument("--mode", choices=MODES, default="enforced")
+    ap.add_argument("--mode", choices=MODES, default="titles")  # best writer on c1–c5
     ap.add_argument("variant")
     ap.add_argument("--only", nargs="*", default=())
     ap.add_argument("--writer", default="google/gemini-2.5-flash-lite")
