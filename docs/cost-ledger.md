@@ -14,6 +14,7 @@ Budget ceiling: $1000. Mid-case plan: $425–635.
 | 2026-10-01 | dmm-g1 | Memory graph step 2: store-enforced attachment on c1, c6, c13 (336 blocks; 2.0M Jev + 1.7M flash-lite tokens; estimate was 0.15) | OpenRouter | typesafe/jev-1.13, gemini-2.5-flash-lite | — | 0.35 | dmm-g1-attach-3conv |
 | 2026-10-01 | dmm-g1 | Memory graph step 2: thread scores on the new ledger, 60 questions (0.69M Jev tokens) | OpenRouter | typesafe/jev-1.13 | — | 0.03 | dmm-g1-ledger2-threads |
 | 2026-10-01 | dmm-g1 | Thread items in 3 shapes × 2 questions and a theme level, 268 questions (13.6M Jev tokens; estimate was 0.3) | OpenRouter | typesafe/jev-1.13, gemini-2.5-flash-lite | — | 0.59 | dmm-g1-items |
+| 2026-10-02 | dmm-g1 | Replay of 20 attachment blocks with raw replies (c13, c6); six theme facets grouped and scored on two folds | OpenRouter | typesafe/jev-1.13, gemini-2.5-flash-lite | — | 0.12 | dmm-g1-facets |
 | 2026-09-30 | dmm-d7 | Plan v2 offline: held-out 1M flat pass, index samples, rule flags, supersession/conflict probes, notes v2, gists, live routing | OpenRouter | typesafe/jev-1.13, gemini-2.5-flash-lite | — | 5.40 | dmm-d7-* |
 | 2026-09-27 | dmm-d6 | Multi-fact hypotheses A-D: budget sweep, notes/exchange-notes/oracle-no-reply QA, timeline QA | Prime Inference | gpt-6-luna + gpt-4.1-mini | — | 7.26 | dmm-d6-qa-* |
 | 2026-09-27 | dmm-d6 | Notes, digests, second pass, digest scoring | OpenRouter | gemini-2.5-flash-lite, typesafe/jev-1.13 | — | 1.36 | dmm-d6-notes-beam, dmm-d6-digest-beam-1m5, dmm-d6-second-beam-100k |
@@ -22,7 +23,7 @@ Budget ceiling: $1000. Mid-case plan: $425–635.
 | 2026-09-26 | dmm-d4 | BEAM: Jev flat 100K (all) and 1M (5 conv), session-head and block scans | OpenRouter | typesafe/jev-1.13 | — | 1.10 | dmm-d4-beam-* |
 | 2026-09-26 | dmm-d1 | Kev-0.8B flat pass + supersession probe, local MLX | Mac (M5 Pro) | — | ~1 | 0.00 | dmm-d1-kev08b-flat-s-turn, dmm-d2-kev08b-supersede |
 
-**Running total: $33.49** (OpenRouter Jev figures are token-count estimates at $0.042/M)
+**Running total: $33.61** (OpenRouter Jev figures are token-count estimates at $0.042/M)
 
 ## Projected $/run (P1 gate — fill from measured tokens/sec before any P3 launch)
 
