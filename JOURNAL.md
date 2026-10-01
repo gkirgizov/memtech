@@ -2,6 +2,19 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-10-02 — Facets of the theme level; the attachment gap was the parser
+
+**What.** Six facets of the theme level (generic grouping, domain, entity, activity, a facet inferred from half of each conversation's questions, and an oracle facet derived from their evidence), each evaluated on the other half of the questions, on c1–c10 and separately on c11–c15, at equal budget against the thread scan ($0.12 with the attachment replays). Replayed the blocks the store-enforced writer had left empty, with raw replies logged. Writer-bias variants (titles only; blind extraction and theme-tagged extraction, each with attachment after the fact) are running on c1–c5.
+
+**What we learnt.**
+- No facet beats the thread scan at equal budget. Generic, inferred and oracle themes open about 30% of the threads and reach 3–8 points fewer evidence blocks than the same number of top threads by thread score (c1–c10 single-fact: oracle 0.79 vs 0.89, generic 0.81 vs 0.85). Domain and activity themes are few and large, so their top 3 open 57–66% of threads. The union of all six opens 86–92%, which is no longer an index. Question-derived binning, the strongest form of the "themes are predictive" idea, does not transfer across questions of the same conversation at this granularity.
+- LLM-produced facets are not orthogonal: normalized mutual information 0.4–0.7 between any two; lowest between domain and the oracle (0.25–0.37).
+- c11–c15 are hard for every router (0.3–0.5 coverage), including the plain thread scan: these are the fragmented conversations with 300–590 threads.
+- The step-2 "writer compresses facts" verdict is withdrawn. The writer answered `title: fact || date`, imitating my listing format, and the parser dropped every such line as a short fact: 73 of c13's 154 blocks came out empty (14 of its 45 evidence blocks), and c6's deficit matches (replayed blocks: 9–18 facts where 5–10 were kept). The decision point was the parser, not the model. Threads are now listed in the output format, the parser accepts the drifted forms, and raw replies are logged.
+- Methodology, now a standing rule: compare structures at equal budget; a coarser level's labels are easier, so its AUROC says nothing about routing.
+
+**Next.** Evaluate the four writer variants on c1–c5 (facts written, shape, provenance, retrieval); then the "optimal attachment" search in batch over the free writer's facts.
+
 ## 2026-10-01 (late) — Components measured alone: thread items, the question, a theme level
 
 **What.** Measured the thread item as an index item in three shapes under two questions, and a theme level made by grouping each conversation's thread titles once (`memgraph.items`, $0.59 against a $0.3 estimate: both questions were run on the full shape). Built the theme cascade into the thread feeder and compared it offline. Started `docs/components.md`, the versioned map of every intervention surface. Total ≈ $33.49.
