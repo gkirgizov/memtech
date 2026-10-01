@@ -27,7 +27,7 @@ from memtech.dmm.filter import SystemOne
 from memtech.dmm.need import canon
 from memtech.dmm.run import RESULTS
 
-from . import build, walk
+from . import build, stats, walk
 from .store import Graph
 
 CONFIGS: dict[str, walk.Config | None] = {
@@ -71,11 +71,11 @@ def covered(g: Graph, q: data.Question, res: walk.Result) -> tuple[float, float]
     return len(gold & shown) / len(gold), len(with_threads) / len(gold)
 
 
-def make_scorer(variant: str, live: bool) -> walk.Scorer:
+def make_scorer(variant: str, live: bool, ledger_name: str = "ledger") -> walk.Scorer:
     if not live:
-        return walk.Cached(variant)
+        return walk.Cached(variant, ledger_name)
     client = SystemOne("https://openrouter.ai/api", "typesafe/jev-1.13", "OPENROUTER_API")
-    return walk.Hybrid(variant, client)
+    return walk.Hybrid(variant, client, ledger_name)
 
 
 async def compare(
@@ -85,9 +85,12 @@ async def compare(
     live: bool = False,
     ledger_name: str = "ledger",
     limit: int | None = None,
+    only: Sequence[str] = (),
 ) -> str:
-    scorer = make_scorer(variant, live)
+    scorer = make_scorer(variant, live, ledger_name)
     graphs = build.load_all(variant, ledger_name)
+    if only:
+        graphs = {c: v for c, v in graphs.items() if c in only}
     rows: dict[tuple, dict[str, list]] = defaultdict(lambda: defaultdict(list))
     missing: dict[str, int] = defaultdict(int)
     seen = 0
@@ -120,7 +123,7 @@ async def compare(
                 r["tokens"].append(res.tokens)
                 r["empty"].append(float(res.empty))
                 r["qid"].append(q.qid)
-    lines = []
+    lines = [stats.one_line({c: stats.shape(g) for c, (g, _) in graphs.items()})]
     cols = [f"cov{b // 1000}k" for b in budgets] + [f"cov{budgets[0] // 1000}k+threads"]
     for split in ("dev", "held-out"):
         for group in ("single-fact", "aggregation"):
@@ -168,7 +171,7 @@ async def compare(
 async def qa_rows(
     variant: str, name: str, budget: int, live: bool = False, ledger_name: str = "ledger"
 ) -> Path:
-    scorer = make_scorer(variant, live)
+    scorer = make_scorer(variant, live, ledger_name)
     out = RESULTS / "qa" / f"{variant}-graph-{name}--b{budget}.jsonl"
     assign = data.split(data.load(variant))
     n = 0
@@ -218,9 +221,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     ap.add_argument("--live", action="store_true", help="score missing levels with the filter")
     ap.add_argument("--ledger", default="ledger", help="ledger file prefix, e.g. ledger2")
     ap.add_argument("--limit", type=int, help="first n scorable questions, for cost control")
+    ap.add_argument("--only", nargs="*", default=(), help="conversation keys, e.g. c1 c6")
     a = ap.parse_args(argv)
     if a.what == "compare":
-        out = compare(a.variant, a.configs, live=a.live, ledger_name=a.ledger, limit=a.limit)
+        out = compare(
+            a.variant, a.configs, live=a.live, ledger_name=a.ledger, limit=a.limit, only=a.only
+        )
     else:
         out = qa_rows(a.variant, a.config, a.budget, a.live, a.ledger)
     print(asyncio.run(out))

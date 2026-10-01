@@ -15,6 +15,7 @@ import json
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Protocol
 
 from memtech.dmm import data, ledger, screen
@@ -70,10 +71,12 @@ class Cached:
         "lexical": "{v}-turn-bm25-norm.jsonl",
     }
 
-    def __init__(self, variant: str):
+    def __init__(self, variant: str, ledger_name: str = "ledger"):
         self.variant = variant
         self.rows: dict[str, dict[str, dict]] = {}
         for level, name in self.FILES.items():
+            if level == "thread":
+                name = f"{{v}}-{ledger_name}-jev.jsonl"
             path = RESULTS / name.format(v=variant)
             rows = load_rows(path) if path.exists() else []
             key = "pb" if level == "block" else "scores"
@@ -143,12 +146,13 @@ class Hybrid:
     """Cached scores where they exist, the live filter for the rest; new scores are appended to
     `{variant}-graph-{level}.jsonl` so the next offline run finds them."""
 
-    def __init__(self, variant: str, client: SystemOne):
-        self.cached = Cached(variant)
+    def __init__(self, variant: str, client: SystemOne, ledger_name: str = "ledger"):
+        self.cached = Cached(variant, ledger_name)
         self.live = Live(client)
         self.variant = variant
+        self.ledger_name = ledger_name
         for level in LEVELS:
-            path = RESULTS / f"{variant}-graph-{level}.jsonl"
+            path = self._path(level)
             if path.exists():
                 for r in load_rows(path):
                     self.cached.rows[level].setdefault(r["qid"], {}).update(r["scores"])
@@ -161,7 +165,7 @@ class Hybrid:
         have = self.cached.rows[level].get(q.qid, {})
         known = {n: have[k] for n, k in ((n, _row_key(g, level, n)) for n in nodes) if k in have}
         fresh = await self.live.score(g, q, level, [n for n in nodes if n not in known])
-        with (RESULTS / f"{self.variant}-graph-{level}.jsonl").open("a") as fh:
+        with self._path(level).open("a") as fh:
             row = {"qid": q.qid, "scores": {_row_key(g, level, n): p for n, p in fresh.items()}}
             fh.write(json.dumps(row) + "\n")
         self.cached.rows[level].setdefault(q.qid, {}).update(row["scores"])
@@ -172,6 +176,10 @@ class Hybrid:
             return await self.cached.lexical(g, q)
         except MissingScores:
             return await self.live.lexical(g, q)
+
+    def _path(self, level: str) -> Path:
+        tag = f"{self.ledger_name}-thread" if level == "thread" else level
+        return RESULTS / f"{self.variant}-graph-{tag}.jsonl"
 
 
 def _row_key(g: Graph, level: str, node: int) -> str:
@@ -271,7 +279,7 @@ async def recall(g: Graph, q: data.Question, scorer: Scorer, cfg: Config) -> Res
         candidates.update(g.children("child", res.sessions_opened))
 
     async def topic() -> None:
-        threads = g.of_kind("thread")
+        threads = [t for t in g.of_kind("thread") if len(g.payload[t].facts) >= ledger.MIN_FACTS]
         if not threads:
             return
         pt = await scorer.score(g, q, "thread", threads)
