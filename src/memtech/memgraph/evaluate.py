@@ -59,6 +59,7 @@ CONFIGS: dict[str, walk.Config | soft.SoftConfig | None] = {
     "soft-raw-allthreads-share0.5": soft.SoftConfig(
         calibrated=False, thread_scan_cap=150, thread_share=0.5
     ),
+    "soft-raw-themes-only": soft.SoftConfig(calibrated=False, thread_scan_cap=0, thread_share=1.0),
     "soft-60k-threads0.4": soft.SoftConfig(
         calibrated=False,
         adaptive=None,

@@ -2,6 +2,19 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-10-03 (night) — Adaptive flag, prominence order, batched judge on five conversations, residual corrected
+
+**What.** An `adaptive` flag in the soft path (open nodes until a share of the score mass is covered, budget as the cap); the thread level allowed to score every thread under a cap with threads limited to half the context; session topics ordered by prominence; the batched attachment judge on c2–c5; the residual of the theme misses re-examined. ≈ $0.60 including $0.19 spent by a run that scored the wrong session item before the branch was fixed; total ≈ $38.33.
+
+**What we learnt.**
+- Correction: the threads the equal-budget scan found and the score-ordered cascade still missed are short (median 3 facts against 5) with low item scores (median 0.27, 84% under 0.5): weak-signal threads that only a deep scan reaches. Not under-scored hubs, as I had claimed from the analyst's example. The symmetric losses (11 of 22 wins) are the mirror image: long relevant threads that size ordering opened despite low scores.
+- The adaptive mass rule at the session and block levels is a token governor, not a smarter spend: at a 30k scan budget the cap binds; at 60k it stops early (36k tokens, coverage 0.611) where budget-only reaches 0.624 at 47k. Coverage tracks tokens here.
+- The thread level was starved by the theme allocation (4–10 threads scored). Scoring every thread when there are at most 150, with threads capped at half the context, lifts held-out aggregation fidelity to 0.622 (+0.122 over flat) and threads-in-context 0.240 → 0.349, at −0.007 single-fact coverage on held-out and −0.04 on dev, 0.41× tokens. Now the default; the next step is a context share proportional to thread mass instead of a fixed half.
+- Prominence order for session topics equals first-mention order (AUROC 0.844 both) at 20% more tokens: killed.
+- The batched attachment judge on all five conversations under-attaches (1,080 threads vs 972; 270 vs 350 with 3+ facts) and aggregation pays (threads-in-context 0.10 vs 0.25, fidelity 0.50 vs 0.54) with single-fact unchanged. 11× fewer requests do not buy the same structure: killed; the per-fact judge stays.
+
+**Next.** Thread share ∝ thread mass; the multi-index inside the soft path with level shares ∝ mass (segments as the single-fact items); then QA.
+
 ## 2026-10-03 (later) — Soft selection by confidence mass; the analyst's finding reconciled
 
 **What.** Verified the theme-miss analysis case by case against the cascade simulation; tested soft thread selection (open threads until a share of the score mass is covered) against hard caps; a multi-index pooling rule with level shares proportional to confidence mass; the batched attachment judge's effect on retrieval; thread titles made the default session item. No spend beyond $0.03.
