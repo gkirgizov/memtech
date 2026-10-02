@@ -27,10 +27,10 @@ from memtech.dmm.filter import SystemOne
 from memtech.dmm.need import canon
 from memtech.dmm.run import RESULTS
 
-from . import build, stats, walk
+from . import build, soft, stats, walk
 from .store import Graph
 
-CONFIGS: dict[str, walk.Config | None] = {
+CONFIGS: dict[str, walk.Config | soft.SoftConfig | None] = {
     "flat": None,
     "temporal": walk.Config(thread_k=None, lexical_k=None),
     "lexical": walk.Config(sessions=None, thread_k=None),
@@ -40,6 +40,11 @@ CONFIGS: dict[str, walk.Config | None] = {
     "all": walk.Config(),
     "all-themes3": walk.Config(theme_k=3),
     "all-themes5": walk.Config(theme_k=5),
+    "soft": soft.SoftConfig(),
+    "soft-raw": soft.SoftConfig(calibrated=False),
+    "soft-cal-context": soft.SoftConfig(calibrated_context=True),
+    "soft-20k": soft.SoftConfig(scan_budget=20000),
+    "soft-no-themes": soft.SoftConfig(themes=False),
     "all-fixed-share": walk.Config(share_per_thread=None),
     "all-no-widen": walk.Config(widen=None),
 }
@@ -63,6 +68,8 @@ async def run_one(g, q, scorer, name: str, budget: int) -> walk.Result:
     cfg = CONFIGS[name]
     if cfg is None:
         return await flat(g, q, scorer, walk.Config(budget=budget))
+    if isinstance(cfg, soft.SoftConfig):
+        return await soft.recall(g, q, scorer, dataclasses.replace(cfg, budget=budget))
     return await walk.recall(g, q, scorer, dataclasses.replace(cfg, budget=budget))
 
 

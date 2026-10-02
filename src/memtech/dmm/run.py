@@ -84,12 +84,15 @@ def items_of(q: data.Question, gran: str, variant: str = "") -> tuple[data.Item,
         return tuple(
             dataclasses.replace(t, text=f"{t.text}{head}{t.reply[:REPLY_HEAD]}") for t in q.turns
         )
-    if gran == "shead":
+    if gran.startswith("shead"):  # shead = every message's opening; shead20 = the first 20 only
         by_session: dict[str, list[data.Item]] = {}
         for t in q.turns:
             by_session.setdefault(t.session_id, []).append(t)
+        first = int(gran[5:]) if gran[5:] else None
         return tuple(
-            data.Item(sid, sid, "\n".join(f"- {t.text[:SESSION_HEAD]}" for t in ts), ts[0].date)
+            data.Item(
+                sid, sid, "\n".join(f"- {t.text[:SESSION_HEAD]}" for t in ts[:first]), ts[0].date
+            )
             for sid, ts in by_session.items()
         )
     if gran in NOTE_KIND:
@@ -280,7 +283,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     f.add_argument("--item-chars", type=int, default=6000, help="truncate each item (head gist)")
     f.add_argument("--variant", default="s")
     f.add_argument(
-        "--gran", default="turn", choices=["turn", "session", "shead", "block", *TURN_LEVEL[1:]]
+        "--gran",
+        default="turn",
+        choices=["turn", "session", "shead", "shead20", "block", *TURN_LEVEL[1:]],
     )
     f.add_argument("--split", default="all", help="dev | test | all")
     f.add_argument("--limit", type=int, help="first N questions of the chosen split")

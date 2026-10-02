@@ -2,6 +2,20 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-10-02 (night) — Plan v4 steps 1–6: the soft path holds, calibration is not utility, hubs outgrow their items
+
+**What.** The soft read path (one scan budget, allocation by probability per cost at every level, threads scanned in proportion to theme probability, widening instead of minimums); per-level isotonic calibration with a cross-level consistency check; the titles-only writer on c6–c15; batch regrouping of threads at three granularities; a bounded session item and a BM25-first session cascade. ≈ $1.10; total ≈ $37.11.
+
+**What we learnt.**
+- The soft path with raw admission is the best read path so far: held-out single-fact 0.621 vs flat 0.584 at 0.34× tokens with threads included, 0.629 (+0.045 [+0.017, +0.077]) on the titles ledger; dev aggregation fidelity +0.079 [+0.003, +0.153]. It scores 5–16 threads and 43–60 messages per query.
+- Calibration works per level (held-out ECE: messages 0.137 → 0.004, blocks 0.201 → 0.020, threads 0.060 → 0.038, themes 0.117 → 0.077) and shows parents understating their children's union (a block's p 0.23 against 0.59). But calibrated probabilities are not utilities: a message's p compresses to the 0.6% base rate of gold labels, so threads (13% base rate) crowd messages out of the context and coverage falls to 0.3–0.4; ordering by value per character fills the context with short confident messages (−0.2). Calibrated numbers now drive scan allocation and the gate; admission stays on the filter's own scale until a utility model exists (expected answer gain per unit, fit on fidelity or QA).
+- Titles-only on c6–c15: facts +54%, threads 2,434 → 595, provenance 0.80 → 0.98, c11–c15 connected (giant share ≥ 0.97). The hubs are bigger, and the 1,500-character head-and-tail item under-scores them: fewer threads clear the bar and threads-in-context falls 0.75 → 0.66 on held-out while fidelity holds. Thread items must scale with the hub (several items per hub, or facts selected by the question).
+- Granularity: merging titles-only threads to ~15 per conversation loses aggregation coverage at equal budget (0.36 → 0.08–0.20); the free writer's ~300 lose too. The knee is near the titles-only granularity (~65 threads per 1M conversation). The LLM regrouper ignored K, so only the coarse end was tested.
+- Session level: a 20-opening item loses too much (AUROC 0.832 vs 0.897, recall at 20% 0.64 vs 0.80). Scoring only the half of sessions with the strongest BM25 evidence keeps AUROC 0.871 and recall 0.78: the session scan halves at −0.02, and the halving compounds with history if lexical hits stay sparse.
+- Soft themes on single-fact: still behind the thread scan; themes serve aggregation.
+
+**Next.** Thread items that scale with hubs (facts chosen per question, or one item per segment); a utility model for cross-level admission; a K-respecting regrouper for the granularity knee; then QA.
+
 ## 2026-10-02 (evening) — Soft allocation over themes beats top-k; titles-only writer is the default
 
 **What.** Following the user's rule that budget-defining parameters be soft and confidence-weighted, compared theme policies at matched budget from cached scores (free): top-3 themes; themes above a threshold; a share of each theme's threads proportional to its probability; the same, normalized to a 30% budget. Reference: the same number of top threads by thread score. Titles-only is now the default writer. `docs/rnd-loop.md` records the loop for later automation.
