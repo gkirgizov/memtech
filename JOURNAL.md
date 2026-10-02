@@ -2,6 +2,19 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-10-03 — Multi-index, theme misses case by case, cheaper session items, Jev packing
+
+**What.** A multi-index over the titles ledger (merged groups, threads, hub segments, scored together); a Sonnet analyst's case-by-case reading of where themes miss (`docs/analyses/theme-misses.md`); session items built from the ledger (a session's topics, a session's facts); the attachment judge batched per block; probes of Jev's request limit, packing density and latency. ≈ $0.62; total ≈ $37.73. The soft system is now named: the Model for Memory-Calibrated Decisions.
+
+**What we learnt.**
+- Several granularities at once beat any one of them, with the pooling rule depending on the question's shape. Pooled by probability, the multi-index reaches 0.832 of single-fact evidence blocks at 20 blocks opened against 0.817 for the best single level (segments) and 0.673 for threads; on aggregation questions coarse groups win alone (0.641) and a yield-weighted rule (confident items ranked by the blocks they cite) reaches 0.767. Hub segments are the right item for single facts: a 1,500-character head-and-tail cannot stand for a 200-fact hub. The index costs 58k tokens per query, in two requests and under a second.
+- The analyst found the themes' misses almost all in one place: 28 of 35 were a thread scoring 0.6–0.93 inside the right theme losing its slot to a bigger sibling, because the share was spent by size; never the catch-all theme; theme wording in 4. Simulating the fix (themes choose which threads to score, scores choose which to open) gains only +0.015 on single-fact at 1.5× the scoring and nothing on aggregation: the per-case fix is real and the aggregate is a wash, because size-ordering also won the 22 cases where a relevant long thread scored low. The thread scan stays the single-fact router; themes stay the aggregation cost lever.
+- A session's thread titles make a 7× cheaper session item (1.9k vs 14.3k tokens per query) at AUROC 0.844 vs 0.897; end to end on held-out single-fact 0.609 vs 0.629 (flat 0.584), fidelity 0.869 vs 0.903. Its length grows with topics, not messages. The session's facts (12k tokens) buy nothing over openings.
+- Batching the a-posteriori attachment judge (every fact × candidate of a block in one request) cuts requests 11× at equal tokens but attaches less (182 vs 157 threads on c1): the judge is more conservative with the block as state than with the fact. The per-block judge of the titles writer is already batched.
+- Jev: 180k characters of items (300 questions, 65k tokens) pass, 220k fail; packing at 150k changes scores by the model's own call-to-call noise (mean 0.007) and halves request counts; latency is flat in question count (0.48 s at 10, 0.70 s at 150), so query latency is the number of sequential levels.
+
+**Next.** Raise the scan cap to 150k characters and merge the independent levels of the soft path into one request; a pooling rule for the multi-index with a learned yield exponent; the topics session item inside the soft path with the BM25-first cascade; then the by-construction structure.
+
 ## 2026-10-02 (night) — Plan v4 steps 1–6: the soft path holds, calibration is not utility, hubs outgrow their items
 
 **What.** The soft read path (one scan budget, allocation by probability per cost at every level, threads scanned in proportion to theme probability, widening instead of minimums); per-level isotonic calibration with a cross-level consistency check; the titles-only writer on c6–c15; batch regrouping of threads at three granularities; a bounded session item and a BM25-first session cascade. ≈ $1.10; total ≈ $37.11.

@@ -129,12 +129,13 @@ async def build(
     writer: tuple[str, str, str] | None,
     estimate: bool = False,
     mode: str = "enforced",
+    batched: bool = False,
 ) -> str:
     """Modes: `enforced` shows the writer the attached threads with their latest facts and the
     other candidates' titles; `titles` shows titles only; `blind` shows nothing and `themes`
     shows the conversation's theme names as suggested tags, and in both the store attaches each
     extracted fact afterwards to the best of its lexical candidate threads, or opens a new one."""
-    out = path(variant, mode)
+    out = path(variant, mode + ("-batched" if batched else ""))
     tags_of: dict[str, str] = {}
     if mode == "themes":
         tpath = RESULTS / f"themes-{variant}.jsonl"
@@ -240,19 +241,44 @@ async def build(
             ) as fh:  # raw replies, so a block that yields nothing can be diagnosed
                 fh.write(json.dumps({"conv": conv, "block": key, "reply": reply}) + "\n")
             previous = []
-            for line in reply.splitlines():
-                parsed = parse_line(line)
-                if parsed is None:
-                    continue
-                title, fact = parsed
-                if mode in ("blind", "themes") and threads:  # attach after extraction
-                    near = _lexical_candidates(threads, f"{title} {fact}", FACT_CANDIDATES)
-                    if near:
-                        state = f"New fact ({msgs[0].date}): {fact}"
-                        pf = await rate(state, threads, near, BELONGS)
-                        best = max(near, key=lambda t: pf[t])
-                        if pf[best] >= ATTACH_TAU:
-                            title = best
+            parsed_lines = [x for x in (parse_line(line) for line in reply.splitlines()) if x]
+            reassigned: dict[int, str] = {}
+            if mode in ("blind", "themes") and threads and parsed_lines:
+                if batched:  # one request per block: every (fact, candidate) pair as a question
+                    pairs = []
+                    for i, (title, fact) in enumerate(parsed_lines):
+                        for t in _lexical_candidates(threads, f"{title} {fact}", FACT_CANDIDATES):
+                            pairs.append((i, t))
+                    if pairs:
+                        texts = [
+                            f"New fact ({msgs[0].date}): {parsed_lines[i][1]}\n\n"
+                            f"{ledger.render(t, threads[t], ledger.THREAD_CHARS)}\n\n{BELONGS}"
+                            for i, t in pairs
+                        ]
+                        cost["jev_tokens"] += sum(map(len, texts)) // 4 + 8 * len(texts)
+                        assert filter_client is not None
+                        qs = {
+                            f"p{j}": {"type": "noul", "instructions": x}
+                            for j, x in enumerate(texts)
+                        }
+                        answers, _, _ = await filter_client.ask(_heads(msgs), qs)
+                        best: dict[int, tuple[float, str]] = {}
+                        for j, (i, t) in enumerate(pairs):
+                            v = noul(answers[f"p{j}"])
+                            if v >= ATTACH_TAU and v > best.get(i, (0.0, ""))[0]:
+                                best[i] = (v, t)
+                        reassigned = {i: t for i, (_, t) in best.items()}
+                else:
+                    for i, (title, fact) in enumerate(parsed_lines):
+                        near = _lexical_candidates(threads, f"{title} {fact}", FACT_CANDIDATES)
+                        if near:
+                            state = f"New fact ({msgs[0].date}): {fact}"
+                            pf = await rate(state, threads, near, BELONGS)
+                            t = max(near, key=lambda t: pf[t])
+                            if pf[t] >= ATTACH_TAU:
+                                reassigned[i] = t
+            for i, (title, fact) in enumerate(parsed_lines):
+                title = reassigned.get(i, title)
                 if (title, fact) in seen:
                     continue
                 seen.add((title, fact))
@@ -391,6 +417,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     ap.add_argument("--limit", type=int, default=20)
     ap.add_argument("--any", action="store_true", help="replay the first blocks, not only empty")
     ap.add_argument("--mode", choices=MODES, default="titles")  # best writer on c1–c5
+    ap.add_argument("--batched", action="store_true", help="attach a block's facts in one request")
     ap.add_argument("variant")
     ap.add_argument("--only", nargs="*", default=())
     ap.add_argument("--writer", default="google/gemini-2.5-flash-lite")
@@ -407,7 +434,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     if a.cmd == "diagnose":
         print(asyncio.run(diagnose(a.variant, a.conv, client, writer, a.limit, a.any)))
         return
-    print(asyncio.run(build(a.variant, a.only, client, writer, mode=a.mode)))
+    print(asyncio.run(build(a.variant, a.only, client, writer, mode=a.mode, batched=a.batched)))
 
 
 if __name__ == "__main__":

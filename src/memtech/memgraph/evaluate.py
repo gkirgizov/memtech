@@ -43,6 +43,7 @@ CONFIGS: dict[str, walk.Config | soft.SoftConfig | None] = {
     "soft": soft.SoftConfig(),
     "soft-raw": soft.SoftConfig(calibrated=False),
     "soft-cal-context": soft.SoftConfig(calibrated_context=True),
+    "soft-raw-topics": soft.SoftConfig(calibrated=False, session_gran="stopics"),
     "soft-20k": soft.SoftConfig(scan_budget=20000),
     "soft-no-themes": soft.SoftConfig(themes=False),
     "all-fixed-share": walk.Config(share_per_thread=None),
@@ -91,9 +92,11 @@ def fidelity(g: Graph, q: data.Question, res: walk.Result) -> float | None:
     return sum(k in text for k in keys) / len(keys)
 
 
-def make_scorer(variant: str, live: bool, ledger_name: str = "ledger") -> walk.Scorer:
+def make_scorer(
+    variant: str, live: bool, ledger_name: str = "ledger", session_gran: str = "shead"
+) -> walk.Scorer:
     if not live:
-        return walk.Cached(variant, ledger_name)
+        return walk.Cached(variant, ledger_name, session_gran)
     client = SystemOne("https://openrouter.ai/api", "typesafe/jev-1.13", "OPENROUTER_API")
     return walk.Hybrid(variant, client, ledger_name)
 

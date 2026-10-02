@@ -38,6 +38,7 @@ class SoftConfig:
     widen: float = 2.0
     rules_chars: int = 2000
     rules_tau: float = 0.5
+    session_gran: str = "shead"  # session item: shead (all openings) | stopics (its thread titles)
     calibrated: bool = True  # calibrated probabilities for scan allocation and the gate
     calibrated_context: bool = False  # cross-level admission needs a utility model, not just p
     themes: bool = True  # scan threads through themes when the graph has them
@@ -80,7 +81,12 @@ async def recall(g: Graph, q: data.Question, scorer: walk.Scorer, cfg: SoftConfi
                 if not res.p_session:
                     res.p_session = await scorer.score(g, q, "session", ss)
                     res.tokens += walk.est_tokens(g, "session", ss)
-                p = walk._screen(g, res.p_session, bm)
+                model = (
+                    walk.screen.MODEL
+                    if cfg.session_gran == "shead"
+                    else walk.RESULTS / f"screen-{cfg.session_gran}-lf0.0.json"
+                )
+                p = walk._screen(g, res.p_session, bm, model)
                 cands = [(s, p[s], _child_cost(g, "block", s)) for s in ss]
                 res.sessions_opened = _greedy(cands, cfg.shares["session"] * scan)
             candidates.update(g.children("child", res.sessions_opened))

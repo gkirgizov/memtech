@@ -95,6 +95,33 @@ def items_of(q: data.Question, gran: str, variant: str = "") -> tuple[data.Item,
             )
             for sid, ts in by_session.items()
         )
+    if gran in (
+        "sfacts",
+        "stopics",
+    ):  # session items from the titles ledger: its facts / its topics
+        from collections import defaultdict
+
+        from memtech.dmm.need import canon  # need imports this module
+
+        rows = load_rows(RESULTS / f"ledger-titles-{variant}.jsonl")
+        by_block: dict[str, list[dict]] = defaultdict(list)
+        for r in rows:
+            by_block[r["block"]].append(r)
+        by_session: dict[str, list[data.Item]] = {}
+        for t in q.turns:
+            by_session.setdefault(t.session_id, []).append(t)
+        out = []
+        for sid, ts in by_session.items():
+            keys = {
+                canon(ids[0]) for _, ids in blocks(q) if canon(ids[0]).split("_")[0] == canon(sid)
+            }
+            facts = [r for k in sorted(keys) for r in by_block.get(k, [])]
+            if gran == "sfacts":
+                text = "\n".join(f"- {r['fact']}" for r in facts)[:4000]
+            else:
+                text = "Topics: " + "; ".join(dict.fromkeys(r["thread"] for r in facts))[:2000]
+            out.append(data.Item(sid, sid, text, ts[0].date))
+        return tuple(out)
     if gran in NOTE_KIND:
         from memtech.dmm.need import canon  # need imports this module
 
@@ -269,7 +296,20 @@ def main(argv: Sequence[str] | None = None) -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("bm25")
     b.add_argument("--variant", default="s")
-    b.add_argument("--gran", default="turn", choices=["turn", "session"])
+    b.add_argument(
+        "--gran",
+        default="turn",
+        choices=[
+            "turn",
+            "session",
+            "shead",
+            "shead20",
+            "sfacts",
+            "stopics",
+            "block",
+            *TURN_LEVEL[1:],
+        ],
+    )
     b.add_argument("--tok", default="norm", choices=["paper", "norm"])
     f = sub.add_parser("filter", help="System One filter (Jev or a clone) over every item")
     f.add_argument("name", help="run name, e.g. jev-branches")
@@ -285,7 +325,16 @@ def main(argv: Sequence[str] | None = None) -> None:
     f.add_argument(
         "--gran",
         default="turn",
-        choices=["turn", "session", "shead", "shead20", "block", *TURN_LEVEL[1:]],
+        choices=[
+            "turn",
+            "session",
+            "shead",
+            "shead20",
+            "sfacts",
+            "stopics",
+            "block",
+            *TURN_LEVEL[1:],
+        ],
     )
     f.add_argument("--split", default="all", help="dev | test | all")
     f.add_argument("--limit", type=int, help="first N questions of the chosen split")

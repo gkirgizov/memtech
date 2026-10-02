@@ -72,16 +72,24 @@ class Cached:
         "lexical": "{v}-turn-bm25-norm.jsonl",
     }
 
-    def __init__(self, variant: str, ledger_name: str = "ledger"):
+    def __init__(self, variant: str, ledger_name: str = "ledger", session_gran: str = "shead"):
         self.variant = variant
         self.rows: dict[str, dict[str, dict]] = {}
         for level, name in self.FILES.items():
             if level == "thread":
                 name = f"{{v}}-{ledger_name}-jev.jsonl"
+            if level == "session":
+                name = f"{{v}}-{session_gran}-jev.jsonl"
             path = RESULTS / name.format(v=variant)
             rows = load_rows(path) if path.exists() else []
             key = "pb" if level == "block" else "scores"
             self.rows[level] = {r["qid"]: r[key] for r in rows if key in r}
+            # scores a hybrid run added live for this level (per ledger for threads)
+            tag = f"{ledger_name}-thread" if level == "thread" else level
+            extra = RESULTS / f"{variant}-graph-{tag}.jsonl"
+            if extra.exists():
+                for r in load_rows(extra):
+                    self.rows[level].setdefault(r["qid"], {}).update(r["scores"])
 
     def _lookup(self, g: Graph, q: data.Question, level: str, nodes: Sequence[int]) -> dict:
         s = self.rows[level].get(q.qid)
@@ -239,8 +247,10 @@ class Result:
         return sorted(self.p_message, key=lambda n: -self.p_message[n])
 
 
-def _screen(g: Graph, ps: dict[int, float], bm: dict[int, float]) -> dict[int, float]:
-    """The trained session screen (screen.json) on graph nodes."""
+def _screen(
+    g: Graph, ps: dict[int, float], bm: dict[int, float], model=screen.MODEL
+) -> dict[int, float]:
+    """The trained session screen (screen.json, or the model fit for another session item)."""
     sess_of = g.flags["_session"]
     by_session: dict[int, list[float]] = {s: [] for s in ps}
     for m, s in sess_of.items():
@@ -261,7 +271,7 @@ def _screen(g: Graph, ps: dict[int, float], bm: dict[int, float]) -> dict[int, f
             b_rank[k] / n,
             math.log(len(v)),
         ]
-    return screen.score(f)
+    return screen.score(f, model)
 
 
 def expand(p: dict[int, float], tau: float, k_min: int) -> list[int]:
