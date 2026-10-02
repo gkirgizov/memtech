@@ -75,6 +75,23 @@ Graph shape is measured per experiment (`memgraph.stats`: size, hubs, degree dis
 
 **Components measured alone (later on 2026-10-01).** Thread items are weak routers in every shape (AUROC 0.68–0.73 vs 0.80–0.85 for block heads); they stay as condensed context. A theme level grouped from thread titles (13.7 per conversation, bounded) routes as well at 1.1k tokens per query; opening only the threads under the top 3–5 themes cuts the thread scan by 55–75% with no change on single-fact questions and an insignificant loss on aggregation. The component map is `docs/components.md`.
 
+## Plan v4 (2026-10-02): soften, calibrate, re-base, then learn
+
+Gaps seen so far: the session scan is the last read-cost term growing with history; aggregation questions depend on condensation and the budget it is admitted under; probabilities above the message level are uncalibrated (thread and theme P so low that thresholds open nothing); hard caps remain in the read path; every held-out thread/theme number was measured on the broken v1 structure; structure versus accuracy is unmeasured; attach-after-extraction under-attaches.
+
+| # | experiment | expectation | cost |
+|---|---|---|---|
+| 1 | Soft read path: every cap becomes confidence-weighted allocation under one token budget | single-fact parity at ≤ 0.3× tokens; the path becomes one function of probabilities and a budget | $0 |
+| 2 | Per-level calibration (isotonic on c1–c5, ECE on held-out) and a cross-level consistency check | thread/theme P under-confident; thresholds usable again; +0.02–0.05 from soft allocation | $0 |
+| 3 | Titles-only writer on c6–c15 | c11–c15 provenance ~1.0; thread-feeder coverage there ≥ 0.6; held-out structure re-based | $0.85 |
+| 4 | Batch structure search over the titles-only facts at 50–400 threads per conversation, scored at equal budget and on aggregation fidelity | a knee; the winner's assignments label the attacher | $0.4 |
+| 5 | Bounded session item and a BM25-first session cascade | AUROC 0.90 → ~0.85 at 20 openings; per-session cost constant | $0.1 |
+| 6 | Soft themes on single-fact after calibration | partial recovery; themes serve aggregation | $0 |
+| 7 | QA confirmation, graph vs flat, BEAM held-out and LoCoMo | single-fact parity, aggregation +0.05–0.10 | ≈ $6 |
+| 8 | End-to-end contrastive structure learning (hard tree divisions, soft sibling allocation), LoCoMo + LongMemEval pairs, BEAM test | needs 2 and 4 and a trainable scorer | GPU day |
+
+**The soft system, defined once.** Every node carries p(n) from the filter over its item, a scoring cost and a reading cost. Scanning opens a node's children when p(n) × expected value per scoring token ≥ λ; the context admits a node when p(n) per reading token ≥ μ; widening lowers λ until the best p clears the gate or the budget is spent. Calibration: per-level isotonic fits on dev labels with held-out ECE; a cross-level check that p(parent) ≥ max p(child) and ≈ 1 − Π(1 − p(child)), corrected per level where it fails; λ and μ from the knee of the dev coverage-versus-tokens curve, confirmed on held-out. The same definition is the later training objective: expected coverage under budget with softmax allocation over log p minus cost per sibling set, a learned temperature per level.
+
 ## Not in v1
 
 Hubs above threads and thread splitting (a thread of 212 facts exists); supersession edges (typed probes were unreliable on BEAM); a dense or ANN top level; token-tensor items and the device port; notes v2 as message payload (a proven +0.02–0.07 that composes with everything here and is left out only to keep the first comparison clean).
