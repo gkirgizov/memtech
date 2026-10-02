@@ -44,11 +44,9 @@ class SoftConfig:
     calibrated: bool = True  # calibrated probabilities for scan allocation and the gate
     calibrated_context: bool = False  # cross-level admission needs a utility model, not just p
     themes: bool = True  # scan threads through themes when the graph has them
-    thread_scan_cap: int = (
-        0  # score every thread when there are at most this many; 0 = always themes
-    )
+    thread_scan_cap: int = 150  # score every thread up to this many; above, themes allocate
     thread_mass: float | None = None  # keep threads in score order up to this share of their mass
-    thread_share: float = 1.0  # most of the context budget threads may take (1.0 = no cap)
+    thread_share: float = 0.5  # most of the context budget threads may take (1.0 = no cap)
 
 
 def _p(level: str, p: dict, cfg: SoftConfig) -> dict:
