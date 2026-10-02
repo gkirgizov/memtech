@@ -38,7 +38,7 @@ class SoftConfig:
     widen: float = 2.0
     rules_chars: int = 2000
     rules_tau: float = 0.5
-    session_gran: str = "shead"  # session item: shead (all openings) | stopics (its thread titles)
+    session_gran: str = "stopics"  # session item: its thread titles (7× cheaper) | shead = openings
     calibrated: bool = True  # calibrated probabilities for scan allocation and the gate
     calibrated_context: bool = False  # cross-level admission needs a utility model, not just p
     themes: bool = True  # scan threads through themes when the graph has them

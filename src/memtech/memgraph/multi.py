@@ -134,6 +134,23 @@ async def run(ledger_name: str, variant: str, only: Sequence[str], client: Syste
                     lambda k, v, b=blocks_of, a=alpha: v * len(b[k]) ** a,
                 ),
             )
+            # no exponent: each level gets a share of the block budget equal to its share of the
+            # confidence mass, and spends it in its own probability order
+            mass = {level: sum(v for (lv_, _), v in scored if lv_ == level) for level in lv}
+            tot = sum(mass.values()) or 1.0
+            rr = res[(kind, "pooled: level share ∝ confidence mass")]
+            for b_ in BUDGETS:
+                opened_all: set = set()
+                for level in lv:
+                    sub = [(k, v) for k, v in pooled if k[0] == level]
+                    quota = b_ * mass[level] / tot
+                    opened: set = set()
+                    for k, _ in sub:
+                        if len(opened) >= quota:
+                            break
+                        opened |= blocks_of[k]
+                    opened_all |= opened
+                rr[f"cov@{b_}"].append(len(opened_all & gold) / len(gold))
             for rule, f in rules:
                 ranked = sorted(scored, key=lambda x: -f(*x))
                 rr = res[(kind, rule)]

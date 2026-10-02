@@ -157,8 +157,10 @@ class Hybrid:
     """Cached scores where they exist, the live filter for the rest; new scores are appended to
     `{variant}-graph-{level}.jsonl` so the next offline run finds them."""
 
-    def __init__(self, variant: str, client: SystemOne, ledger_name: str = "ledger"):
-        self.cached = Cached(variant, ledger_name)
+    def __init__(
+        self, variant: str, client: SystemOne, ledger_name: str = "ledger", session_gran="shead"
+    ):
+        self.cached = Cached(variant, ledger_name, session_gran)
         self.live = Live(client)
         self.variant = variant
         self.ledger_name = ledger_name

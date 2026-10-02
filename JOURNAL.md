@@ -2,6 +2,19 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-10-03 (later) — Soft selection by confidence mass; the analyst's finding reconciled
+
+**What.** Verified the theme-miss analysis case by case against the cascade simulation; tested soft thread selection (open threads until a share of the score mass is covered) against hard caps; a multi-index pooling rule with level shares proportional to confidence mass; the batched attachment judge's effect on retrieval; thread titles made the default session item. No spend beyond $0.03.
+
+**What we learnt.**
+- Size was never a selector by design: inside the cascade the threads of a theme had no scores yet, and size stood in as a prior (hubs recur, and they are cheapest per fact). It is a poor one, as the analyst found. The reconciliation shows why the fix is small in aggregate: scoring the themes' allocation and opening by score fixes 13 of the 35 misses fully and improves 15 (52 → 73 of the scan's 98 blocks), but gives back half of the 22 wins (102 → 90), where size had opened long relevant threads whose item scores low; 22 misses remain and in 15 of them the scan's extra thread itself scored under 0.5. Net 0.668 → 0.680 against 0.706 for the scan. The residual is the thread item under-scoring long threads, which segments fix.
+- Hard caps are the wrong selector for aggregation, as suspected. Opening threads in score order until half the score mass is covered adapts the count to the question (11.2 threads on single-fact, 13.4 on aggregation) and beats a hard top-10 by +0.087 on aggregation (0.641 vs 0.554) and +0.017 on single-fact, matching a top-15 with fewer threads. Thresholds on raw thread probabilities fail (P ≥ 0.5 opens two threads): uncalibrated.
+- The same principle picks granularities: giving each level of the multi-index a share of the block budget equal to its share of the score mass is the best single-fact rule of all (0.879 at 20 blocks vs 0.832 pooled by probability) and within 0.06 of the hand-tuned yield rule on aggregation. No exponent, no question-shape heuristic; the yield exponent is dropped.
+- The batched attachment judge changes structure (182 vs 157 threads on c1) but not retrieval on c1's 18 questions.
+- Fidelity, for the record: the share of the gold answer's key facts (numbers and names from the answer and rubric) present verbatim in the context; it sees thread content, which message coverage does not.
+
+**Next.** Put the mass rule into the soft path at the thread level and across the multi-index levels, with the thread-scan budget itself scaling with the score mass; score the multi-index on held-out (≈ $0.5); then the by-construction structure.
+
 ## 2026-10-03 — Multi-index, theme misses case by case, cheaper session items, Jev packing
 
 **What.** A multi-index over the titles ledger (merged groups, threads, hub segments, scored together); a Sonnet analyst's case-by-case reading of where themes miss (`docs/analyses/theme-misses.md`); session items built from the ledger (a session's topics, a session's facts); the attachment judge batched per block; probes of Jev's request limit, packing density and latency. ≈ $0.62; total ≈ $37.73. The soft system is now named: the Model for Memory-Calibrated Decisions.

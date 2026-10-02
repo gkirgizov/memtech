@@ -43,7 +43,7 @@ CONFIGS: dict[str, walk.Config | soft.SoftConfig | None] = {
     "soft": soft.SoftConfig(),
     "soft-raw": soft.SoftConfig(calibrated=False),
     "soft-cal-context": soft.SoftConfig(calibrated_context=True),
-    "soft-raw-topics": soft.SoftConfig(calibrated=False, session_gran="stopics"),
+    "soft-raw-openings": soft.SoftConfig(calibrated=False, session_gran="shead"),
     "soft-20k": soft.SoftConfig(scan_budget=20000),
     "soft-no-themes": soft.SoftConfig(themes=False),
     "all-fixed-share": walk.Config(share_per_thread=None),
@@ -98,7 +98,7 @@ def make_scorer(
     if not live:
         return walk.Cached(variant, ledger_name, session_gran)
     client = SystemOne("https://openrouter.ai/api", "typesafe/jev-1.13", "OPENROUTER_API")
-    return walk.Hybrid(variant, client, ledger_name)
+    return walk.Hybrid(variant, client, ledger_name, session_gran)
 
 
 async def compare(
@@ -110,8 +110,9 @@ async def compare(
     limit: int | None = None,
     only: Sequence[str] = (),
     by_type: bool = False,
+    session_gran: str = "stopics",
 ) -> str:
-    scorer = make_scorer(variant, live, ledger_name)
+    scorer = make_scorer(variant, live, ledger_name, session_gran)
     graphs = build.load_all(variant, ledger_name)
     if only:
         graphs = {c: v for c, v in graphs.items() if c in only}
@@ -259,6 +260,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     ap.add_argument("--limit", type=int, help="first n scorable questions, for cost control")
     ap.add_argument("--only", nargs="*", default=(), help="conversation keys, e.g. c1 c6")
     ap.add_argument("--by-type", action="store_true", help="group by question type")
+    ap.add_argument("--session-gran", default="stopics", help="session item rows: stopics | shead")
     a = ap.parse_args(argv)
     if a.what == "compare":
         out = compare(
@@ -269,6 +271,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             limit=a.limit,
             only=a.only,
             by_type=a.by_type,
+            session_gran=a.session_gran,
         )
     else:
         out = qa_rows(a.variant, a.config, a.budget, a.live, a.ledger)
