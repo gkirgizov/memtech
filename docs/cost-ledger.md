@@ -18,6 +18,7 @@ Budget ceiling: $1000. Mid-case plan: $425–635.
 | 2026-10-02 | dmm-g1 | Five writer variants on c1–c5 (439 blocks each; writer 11M + Jev 11M tokens, Jev partly cached) and thread scores for their ledgers (7M Jev tokens); estimate was ≈ 1.2 | OpenRouter | gemini-2.5-flash-lite, typesafe/jev-1.13 | — | 2.40 | dmm-g1-modes |
 | 2026-10-02 | dmm-g2 | Plan v4 steps 1–6: titles writer on c6–c15 (0.84), regroup + scoring at 3 granularities, bounded session items, thread scores for the titles ledger on held-out | OpenRouter | gemini-2.5-flash-lite, typesafe/jev-1.13 | — | 1.10 | dmm-g2-plan4 |
 | 2026-10-03 | dmm-g3 | Multi-index scoring on c1–c5 (5.2M Jev tokens), ledger-based session items on 300 q (4.2M), batched attachment on c1, request-size / packing / latency probes | OpenRouter | typesafe/jev-1.13, gemini-2.5-flash-lite | — | 0.62 | dmm-g3-multi |
+| 2026-10-03 | dmm-g3 | Batched judge on c2–c5 (0.31) + thread scores; prominence session item (0.03) after a mis-scored run that spent 0.19 on the wrong item; residual and reconciliation probes | OpenRouter | typesafe/jev-1.13, gemini-2.5-flash-lite | — | 0.60 | dmm-g3-checks |
 | 2026-09-30 | dmm-d7 | Plan v2 offline: held-out 1M flat pass, index samples, rule flags, supersession/conflict probes, notes v2, gists, live routing | OpenRouter | typesafe/jev-1.13, gemini-2.5-flash-lite | — | 5.40 | dmm-d7-* |
 | 2026-09-27 | dmm-d6 | Multi-fact hypotheses A-D: budget sweep, notes/exchange-notes/oracle-no-reply QA, timeline QA | Prime Inference | gpt-6-luna + gpt-4.1-mini | — | 7.26 | dmm-d6-qa-* |
 | 2026-09-27 | dmm-d6 | Notes, digests, second pass, digest scoring | OpenRouter | gemini-2.5-flash-lite, typesafe/jev-1.13 | — | 1.36 | dmm-d6-notes-beam, dmm-d6-digest-beam-1m5, dmm-d6-second-beam-100k |
@@ -26,7 +27,7 @@ Budget ceiling: $1000. Mid-case plan: $425–635.
 | 2026-09-26 | dmm-d4 | BEAM: Jev flat 100K (all) and 1M (5 conv), session-head and block scans | OpenRouter | typesafe/jev-1.13 | — | 1.10 | dmm-d4-beam-* |
 | 2026-09-26 | dmm-d1 | Kev-0.8B flat pass + supersession probe, local MLX | Mac (M5 Pro) | — | ~1 | 0.00 | dmm-d1-kev08b-flat-s-turn, dmm-d2-kev08b-supersede |
 
-**Running total: $37.73** (OpenRouter Jev figures are token-count estimates at $0.042/M)
+**Running total: $38.33** (OpenRouter Jev figures are token-count estimates at $0.042/M)
 
 ## Projected $/run (P1 gate — fill from measured tokens/sec before any P3 launch)
 

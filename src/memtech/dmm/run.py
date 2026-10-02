@@ -98,6 +98,7 @@ def items_of(q: data.Question, gran: str, variant: str = "") -> tuple[data.Item,
     if gran in (
         "sfacts",
         "stopics",
+        "stopics2",
     ):  # session items from the titles ledger: its facts / its topics
         from collections import defaultdict
 
@@ -118,6 +119,11 @@ def items_of(q: data.Question, gran: str, variant: str = "") -> tuple[data.Item,
             facts = [r for k in sorted(keys) for r in by_block.get(k, [])]
             if gran == "sfacts":
                 text = "\n".join(f"- {r['fact']}" for r in facts)[:4000]
+            elif gran == "stopics2":  # by prominence: most facts in this session first, with counts
+                from collections import Counter
+
+                counts = Counter(r["thread"] for r in facts)
+                text = "Topics: " + "; ".join(f"{t} ({n})" for t, n in counts.most_common())[:2000]
             else:
                 text = "Topics: " + "; ".join(dict.fromkeys(r["thread"] for r in facts))[:2000]
             out.append(data.Item(sid, sid, text, ts[0].date))
@@ -306,6 +312,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             "shead20",
             "sfacts",
             "stopics",
+            "stopics2",
             "block",
             *TURN_LEVEL[1:],
         ],
@@ -332,6 +339,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             "shead20",
             "sfacts",
             "stopics",
+            "stopics2",
             "block",
             *TURN_LEVEL[1:],
         ],

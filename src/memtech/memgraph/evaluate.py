@@ -44,6 +44,21 @@ CONFIGS: dict[str, walk.Config | soft.SoftConfig | None] = {
     "soft-raw": soft.SoftConfig(calibrated=False),
     "soft-cal-context": soft.SoftConfig(calibrated_context=True),
     "soft-raw-openings": soft.SoftConfig(calibrated=False, session_gran="shead"),
+    "soft-raw-budget": soft.SoftConfig(calibrated=False, adaptive=None),
+    "soft-raw-mass0.7": soft.SoftConfig(calibrated=False, adaptive=0.7),
+    "soft-60k-budget": soft.SoftConfig(calibrated=False, adaptive=None, scan_budget=60000),
+    "soft-60k-adaptive": soft.SoftConfig(calibrated=False, adaptive=0.5, scan_budget=60000),
+    "soft-100k-adaptive": soft.SoftConfig(calibrated=False, adaptive=0.5, scan_budget=100000),
+    "soft-raw-allthreads": soft.SoftConfig(calibrated=False, thread_scan_cap=150),
+    "soft-raw-allthreads-mass0.5": soft.SoftConfig(
+        calibrated=False, thread_scan_cap=150, thread_mass=0.5
+    ),
+    "soft-60k-threads0.4": soft.SoftConfig(
+        calibrated=False,
+        adaptive=None,
+        scan_budget=60000,
+        shares={"session": 0.2, "thread": 0.4, "block": 0.1, "message": 0.3},
+    ),
     "soft-20k": soft.SoftConfig(scan_budget=20000),
     "soft-no-themes": soft.SoftConfig(themes=False),
     "all-fixed-share": walk.Config(share_per_thread=None),
