@@ -124,7 +124,7 @@ async def recall(g: Graph, q: data.Question, scorer: walk.Scorer, cfg: SoftConfi
             if not ts:
                 return
             prior = {}
-            if cfg.themes and themes:  # a thread's prior is its theme's probability
+            if use_themes:  # a thread's prior is its theme's probability
                 for th in themes:
                     for m in g.children("member", [th]):
                         prior[m] = max(prior.get(m, 0.0), pt[th])
