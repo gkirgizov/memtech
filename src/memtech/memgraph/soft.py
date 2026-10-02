@@ -34,7 +34,7 @@ class SoftConfig:
         }
     )
     lexical_k: int = 20
-    adaptive: float | None = 0.5  # open nodes in score order until this share of the score mass is
+    adaptive: float | None = None  # open nodes in score order until this share of the score mass is
     # covered, within the level's budget (a cap that keeps spend predictable); None = budget only
     gate: float = 0.3
     widen: float = 2.0
@@ -46,6 +46,10 @@ class SoftConfig:
     themes: bool = True  # scan threads through themes when the graph has them
     thread_scan_cap: int = 150  # score every thread up to this many; above, themes allocate
     thread_mass: float | None = None  # keep threads in score order up to this share of their mass
+    adaptive_levels: tuple[str, ...] = ("session", "block")  # where the stop rule applies
+    stop_rule: str = "mass"  # mass: share of raw score mass; remaining: calibrated expected
+    # evidence left unopened falls below `remaining_eps`
+    remaining_eps: float = 0.5
     thread_share: float = 0.5  # most of the context budget threads may take (1.0 = no cap)
 
 
@@ -54,14 +58,20 @@ def _p(level: str, p: dict, cfg: SoftConfig) -> dict:
 
 
 def _greedy(
-    cands: list[tuple[int, float, int]], budget: float, mass: float | None = None
+    cands: list[tuple[int, float, int]],
+    budget: float,
+    mass: float | None = None,
+    remaining: float | None = None,
 ) -> list[int]:
-    """Open nodes by probability per cost until the budget is spent; with `mass`, stop as soon as
-    the opened nodes hold that share of the probability mass (adaptive count, budget as the cap)."""
+    """Open nodes by probability per cost until the budget is spent. `mass`: stop once the opened
+    nodes hold that share of the probability mass. `remaining`: stop once the probability mass
+    still unopened (calibrated: expected evidence nodes left) falls below it."""
     out, spent, got = [], 0, 0.0
     total = sum(p for _, p, _ in cands) or 1.0
     for n, prob, c in sorted(cands, key=lambda x: -x[1] / max(1, x[2])):
-        if mass is not None and out and got >= mass * total:
+        if out and mass is not None and got >= mass * total:
+            break
+        if out and remaining is not None and total - got < remaining:
             break
         if spent + c > budget and out:
             continue
@@ -69,6 +79,14 @@ def _greedy(
         spent += c
         got += prob
     return out
+
+
+def _stop(cfg: SoftConfig, level: str) -> dict:
+    if level not in cfg.adaptive_levels or cfg.adaptive is None:
+        return {}
+    if cfg.stop_rule == "remaining":
+        return {"remaining": cfg.remaining_eps}
+    return {"mass": cfg.adaptive}
 
 
 def _child_cost(g: Graph, level: str, node: int) -> int:
@@ -100,7 +118,9 @@ async def recall(g: Graph, q: data.Question, scorer: walk.Scorer, cfg: SoftConfi
                 )
                 p = walk._screen(g, res.p_session, bm, model)
                 cands = [(s, p[s], _child_cost(g, "block", s)) for s in ss]
-                res.sessions_opened = _greedy(cands, cfg.shares["session"] * scan, cfg.adaptive)
+                res.sessions_opened = _greedy(
+                    cands, cfg.shares["session"] * scan, **_stop(cfg, "session")
+                )
             candidates.update(g.children("child", res.sessions_opened))
 
         async def threads() -> None:
@@ -128,13 +148,18 @@ async def recall(g: Graph, q: data.Question, scorer: walk.Scorer, cfg: SoftConfi
                     for m in g.children("member", [th]):
                         prior[m] = max(prior.get(m, 0.0), pt[th])
             cands = [(t, prior.get(t, 1.0), walk.est_tokens(g, "thread", [t])) for t in ts]
-            ts = _greedy(cands, budget, cfg.adaptive) if use_themes else ts
+            ts = _greedy(cands, budget, **_stop(cfg, "thread")) if use_themes else ts
             new = [t for t in ts if t not in res.p_thread]
             if new:
                 res.p_thread.update(await scorer.score(g, q, "thread", new))
                 res.tokens += walk.est_tokens(g, "thread", new)
-            if cfg.thread_mass is not None and res.p_thread:  # keep the confident mass only
-                keep = _greedy([(t, p, 1) for t, p in res.p_thread.items()], 10**9, cfg.thread_mass)
+            if "thread" in cfg.adaptive_levels and res.p_thread:  # keep the confident mass only
+                pt_ = res.p_thread
+                if cfg.stop_rule == "remaining":
+                    pt_ = calib.apply("thread", res.p_thread)
+                keep = _greedy(
+                    [(t, pt_[t], 1) for t in res.p_thread], 10**9, **_stop(cfg, "thread")
+                )
                 res.p_thread = {t: res.p_thread[t] for t in keep}
 
         await asyncio.gather(sessions(), threads())
@@ -143,8 +168,10 @@ async def recall(g: Graph, q: data.Question, scorer: walk.Scorer, cfg: SoftConfi
             res.p_block.update(await scorer.score(g, q, "block", cand))
             res.tokens += walk.est_tokens(g, "block", cand)
         pb = _p("block", res.p_block, cfg)
+        if cfg.stop_rule == "remaining":  # the stop needs calibrated probabilities
+            pb = calib.apply("block", res.p_block)
         cands = [(b, pb[b], _child_cost(g, "message", b)) for b in pb if b not in opened_blocks]
-        opened = _greedy(cands, cfg.shares["block"] * scan, cfg.adaptive)
+        opened = _greedy(cands, cfg.shares["block"] * scan, **_stop(cfg, "block"))
         opened_blocks.update(opened)
         res.blocks_opened = sorted(opened_blocks)
         wanted = set(g.children("child", res.blocks_opened)) | set(lexical)

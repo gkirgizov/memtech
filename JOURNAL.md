@@ -2,6 +2,19 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-10-03 (late) — Adaptiveness one level at a time; levers for the asymmetry
+
+**What.** Redone per the loop: per-level stop rules in isolation at a 60k scan budget (share of raw mass; calibrated expected evidence left), against budget-only arms at 20k–60k as the token-matched reference, expectations written before the run. Within-theme ordering alternatives for the +21 / −12 asymmetry. All offline, no spend.
+
+**Conclusions.**
+- Scan budget is not the lever any more. Budget-only coverage on held-out single-fact is 0.597 / 0.604 / 0.608 / 0.608 at 39k / 43k / 49k / 55k tokens: flat above ~43k. The binding constraints are the 16k context and candidate ranking, not how much is scanned.
+- Per-level adaptive stopping does not beat a fixed budget at matched tokens. Sessions: the rule opens 2 of 10 sessions instead of 4.6 and loses (0.591–0.594 at 47–49k vs 0.608 at 49k). Blocks: identical. Threads: slightly fewer threads shown and a slight aggregation loss. The calibrated "expected evidence left" rule behaves like the raw-mass rule. Expectations before the run: sessions no change (wrong: worse), blocks tokens down at flat coverage (right), threads aggregation up (wrong), calibrated rule better (wrong). Differences sit inside ±0.03 single-fact and ±0.1 aggregation, so only the flat budget curve and the session loss are trustworthy.
+- "Enough" was decided by a per-level share of mass or a per-level ε, neither tied to value per token. The principled stop is one global λ on calibrated probability × the unit's value per token, as in the MMCD definition, and that needs the utility model we still lack. `adaptive` stays off.
+- Asymmetry levers (all threads scored, equal budget): ordering a theme's quota by score matches the full scan on held-out single-fact (0.712 vs 0.711) but loses aggregation (0.667 vs size 0.690); score × facts recovers aggregation (0.696) and keeps most of single-fact (0.693); length-conditioned calibration helps dev only. No single ordering recovers both sides; the structural lever (segment items, 0.817 vs 0.673 at 20 blocks in the multi-index) is untested on the theme study's ledger.
+- The batched judge's loss is the state, not the batch size: the judge sees the block instead of the fact. A smaller batch keeps the same state; more candidates per fact in the per-fact shape is the lever.
+
+**Next.** Segment items for threads on the titles ledger with themes regrouped there (≈ $0.1); the utility model; then QA.
+
 ## 2026-10-03 (night) — Adaptive flag, prominence order, batched judge on five conversations, residual corrected
 
 **What.** An `adaptive` flag in the soft path (open nodes until a share of the score mass is covered, budget as the cap); the thread level allowed to score every thread under a cap with threads limited to half the context; session topics ordered by prominence; the batched attachment judge on c2–c5; the residual of the theme misses re-examined. ≈ $0.60 including $0.19 spent by a run that scored the wrong session item before the branch was fixed; total ≈ $38.33.
