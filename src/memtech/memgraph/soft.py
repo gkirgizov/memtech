@@ -48,6 +48,7 @@ class SoftConfig:
         0  # score every thread when there are at most this many; 0 = always themes
     )
     thread_mass: float | None = None  # keep threads in score order up to this share of their mass
+    thread_share: float = 1.0  # most of the context budget threads may take (1.0 = no cap)
 
 
 def _p(level: str, p: dict, cfg: SoftConfig) -> dict:
@@ -204,10 +205,14 @@ def assemble(g: Graph, q: data.Question, res: walk.Result, cfg: SoftConfig) -> N
             continue
         t = by_id[qid_of[g.ids[m]]]
         items.append((p, "message", m, len(t.text) + min(len(t.reply), qa.REPLY_CAP) + 40))
-    spent = used
+    spent, thread_chars = used, 0
     for _value, kind, n, chars in sorted(items, key=lambda x: -x[0]):
         if spent + chars > cfg.budget:
             continue
+        if kind == "thread" and thread_chars + chars > cfg.thread_share * cfg.budget:
+            continue
         spent += chars
+        if kind == "thread":
+            thread_chars += chars
         (res.threads_shown if kind == "thread" else res.messages_shown).append(n)
     res.p_message, res.p_thread = pm, pt  # the values the context was filled with

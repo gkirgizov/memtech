@@ -53,6 +53,12 @@ CONFIGS: dict[str, walk.Config | soft.SoftConfig | None] = {
     "soft-raw-allthreads-mass0.5": soft.SoftConfig(
         calibrated=False, thread_scan_cap=150, thread_mass=0.5
     ),
+    "soft-raw-allthreads-share0.3": soft.SoftConfig(
+        calibrated=False, thread_scan_cap=150, thread_share=0.3
+    ),
+    "soft-raw-allthreads-share0.5": soft.SoftConfig(
+        calibrated=False, thread_scan_cap=150, thread_share=0.5
+    ),
     "soft-60k-threads0.4": soft.SoftConfig(
         calibrated=False,
         adaptive=None,
