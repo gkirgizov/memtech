@@ -241,33 +241,67 @@ async def qa_rows(
                     res = await run_one(g, q, scorer, name, budget)
                 except walk.MissingScores:
                     continue
-                ctx = walk.context_text(g, q, res)
                 gold = gold_nodes(g, q)
                 shown = set(res.messages_shown) | set(res.rules_shown)
-                fh.write(
-                    json.dumps(
-                        {
-                            "qid": q.qid,
-                            "qtype": q.qtype,
-                            "abstention": q.abstention,
-                            "split": assign[q.qid],
-                            "question": q.question,
-                            "answer": q.answer,
-                            "prompt": qa.PROMPT.format(ctx or "(none)", q.date, q.question),
-                            "context_chars": len(ctx),
-                            "evidence_turns_in_context": len(gold & shown) / len(gold)
-                            if gold
-                            else None,
-                            "n_evidence": len(gold),
-                            "rubric": list(q.rubric),
-                            "walk": walk.summary(res),
-                        }
+                row = {
+                    "qid": q.qid,
+                    "qtype": q.qtype,
+                    "abstention": q.abstention,
+                    "split": assign[q.qid],
+                    "question": q.question,
+                    "answer": q.answer,
+                    "n_evidence": len(gold),
+                    "evidence_turns_in_context": len(gold & shown) / len(gold) if gold else None,
+                    "walk": walk.summary(res),
+                }
+                if variant.startswith("locomo"):  # Jev-Mem's prompts, clean protocol (no category)
+                    ctx = _locomo_context(g, q, res)
+                    row.update(
+                        prompt=_locomo_formatter().build_qa_prompt(ctx, q.question, category=None),
+                        context_chars=len(ctx),
+                        category=_locomo_category(q),
+                        protocol="clean",
                     )
-                    + "\n"
-                )
+                else:
+                    ctx = walk.context_text(g, q, res)
+                    row.update(
+                        prompt=qa.PROMPT.format(ctx or "(none)", q.date, q.question),
+                        context_chars=len(ctx),
+                        rubric=list(q.rubric),
+                    )
+                fh.write(json.dumps(row) + "\n")
                 n += 1
     print(f"{n} rows", file=sys.stderr)
     return out
+
+
+def _locomo_context(g: Graph, q: data.Question, res: walk.Result) -> str:
+    """Threads in full, then the shown turns in LoCoMo's own `Speaker: text` layout."""
+    if res.empty:
+        return ""
+    qid_of = {canon(t.id): t.id for t in q.turns}
+    parts = []
+    if res.threads_shown:
+        shown = "\n\n".join(walk.thread_text(g, t) for t in res.threads_shown)
+        parts.append(f"### Topic threads (dated notes)\n{shown}")
+    turns, _ = qa.locomo_context(q, [qid_of[g.ids[n]] for n in res.messages_shown], 10**9)
+    parts.append(turns)
+    return "\n\n".join(parts)
+
+
+def _locomo_formatter():
+    import sys
+
+    sys.path.insert(0, str(qa.JEVMEM))
+    from memory.answer_formatter import AnswerFormatter
+
+    return AnswerFormatter()
+
+
+def _locomo_category(q: data.Question) -> int:
+    from memtech.dmm.locomo import CATEGORY
+
+    return {v: k for k, v in CATEGORY.items()}[q.qtype]
 
 
 def main(argv: Sequence[str] | None = None) -> None:

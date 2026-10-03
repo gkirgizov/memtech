@@ -62,7 +62,8 @@ Read cost of our flat filter: 27k tokens, $0.0011, 0.7 s per query.
 | ours: block walk (heads, live), 16k | 0.652 | ≈ flat | 46–61k | dev; recall parity at 0.39× tokens | 2026-09-27 / 09-30 |
 | ours: BM25, 16k | 0.629 | 0.202 | 0 | dev, control | 2026-09-27 |
 | ours: oracle, 16k / 64k | 0.792 / 0.829 | 1.0 | | dev | 2026-09-27 |
-| ours: Jev flat, held-out | — | 0.224 | 98k | conversations 6–15 (R@5 pooled over 1–15); no QA yet | 2026-09-30 |
+| **ours: memory graph (soft path over the titles ledger), 16k** | **0.693 held-out / 0.676 dev** | — | 38k billed (0.3× flat) | all 300 q paired with flat: +0.008 [−0.039, +0.055] held-out; instruction +0.146, preference +0.150, aggregation +0.055, temporal −0.175; $0.0016 filter + $0.003 answer per q; 1.7 s recall | 2026-10-03 |
+| ours: Jev flat, 16k, held-out | 0.684 | 0.224 | 105k | conversations 6–15, all 200 q (abstention included) | 2026-10-03 |
 | ours: block walk (heads, live), held-out | — | top-10 share −0.006 vs flat | 62k (0.63×) | conversations 6–15, 200 q | 2026-09-30 |
 | ours: session screen + block walk, held-out single-fact | — | top-10 share +0.002, top-30 −0.04 vs flat | 0.43× flat | trained screen (session openings + BM25), opens 26% of sessions | 2026-09-30 |
 | ours: thread ledger, aggregation questions (60, conv 1–15), 16k | 0.538 vs 0.457 raw | | 13k thread scan + flat | +0.082 [+0.017, +0.147]; held-out alone +0.039 (n.s.) | 2026-09-30 |
@@ -84,6 +85,7 @@ Jev-Mem's protocol passes the gold question category to the answer prompt and sc
 |---|---|---|---|---|
 | **ours: Jev flat, Jev-Mem protocol** | **0.791** | 0.773 | category-aware prompts, as in their paper; single-hop 0.879, multi-hop 0.724, open-domain 0.679, temporal 0.531, adversarial 0.879 | 2026-09-30 |
 | ours: Jev flat, clean protocol | 0.668 (0.722 without adversarial) | 0.773 | same prompts and judge, no category label; adversarial 0.482 | 2026-09-30 |
+| **ours: memory graph (soft path over the titles ledger), clean protocol** | **0.684** (+0.016 [+0.000, +0.031] paired vs flat) | — | same prompts and judge; adversarial 0.585 (+0.103), multi-hop 0.628 (−0.033), single-hop 0.816, temporal 0.577, open-domain 0.510; 31k filter tokens per question vs 53k flat; $0.0006 per answer | 2026-10-03 |
 | ours: BM25 | — | 0.404 | control | 2026-09-30 |
 | MemOS | 0.888 | same harness (OmniMemEval) | 2026 |
 | Hindsight | 0.820 / 0.896 | same harness / paper (Gemini-3 Pro) | 2026 / 2025-12 |
@@ -110,3 +112,4 @@ Jev-Mem's protocol passes the gold question category to the answer prompt and sc
 | 09-30 | LoCoMo, Jev flat | | | | LoCoMo 0.791 (Jev-Mem protocol) / 0.668 (clean) |
 | 10-01 | memory graph read path (session screen + BM25 feeders → block walk), offline | | | held-out single-fact coverage 0.636 vs flat 0.584 at 16k | 35k (0.34×); lexical path alone 13k, constant in history size |
 | 10-01 | adaptive thread share + widen before abstaining; store-enforced attachment (c1/c6/c13) | | | held-out single-fact coverage 0.647 vs flat 0.584; thread growth slope 1.2 → 0.6 | 36k (0.34×) without threads, 54k (0.52×) with |
+| 10-03 | memory graph benchmark: soft path, titles ledger, topics session item, all threads under a cap | | | BEAM-1M held-out 0.693 vs flat 0.684 (300 q paired); LoCoMo 0.684 vs 0.668 (1,986 q) | 38k billed (0.3×), 1.7 s |

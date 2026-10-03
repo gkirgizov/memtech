@@ -2,6 +2,19 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-10-03 (benchmark) — The graph read path on every question of BEAM-1M and LoCoMo
+
+**What.** The soft path over the titles ledger (topics session item, all threads under a cap, threads at half the context, rules slot, gate with one widening) against the flat filter, both at 16k, all 300 BEAM-1M questions paired and all 1,986 LoCoMo questions paired, plus live cost and latency. Report: `05-memory-graph-benchmark.md`. Spend $3.80 (OpenRouter 2.12, Prime 1.68); total $42.13. Two harness mistakes cost time, not money: a LoCoMo QA run without the env file (401 on every call) and a chain waiting on a marker the harness's carriage returns never let match.
+
+**Conclusions.**
+- Parity with the flat filter at a third of its tokens, on both datasets: BEAM held-out 0.693 vs 0.684 (+0.008 [−0.039, +0.055], 200 q), dev 0.676 vs 0.669; LoCoMo 0.684 vs 0.668 (+0.016 [+0.000, +0.031], 1,986 q). The structure moves accuracy where its parts are designed to: rules slot +0.146 / +0.150 on instruction and preference following (significant), threads +0.055 on aggregation (n = 40, not significant), the gate +0.103 on LoCoMo's unanswerable questions.
+- The losses have names. Temporal reasoning −0.175 [−0.325, −0.050] on held-out: the gate empties 15% of those contexts where flat always fills. Information extraction −0.13 and knowledge update −0.10 (inside their intervals): exact raw evidence displaced by threads taking half the context. LoCoMo multi-hop −0.033: the walk tuned on 1M histories opens too little of a 30k-character one.
+- Cost of one question at 1M: 38k billed filter tokens ($0.0016), 4 requests, 1.7 s median live; the answerer costs more ($0.003 on BEAM's harness). Writes: $0.001 per ten messages, independent of store size. The economy is tokens and the growth law, not latency: flat requests run in parallel.
+- It pays off above a few hundred thousand characters of history and not below, where reading everything is already near-oracle (LoCoMo's flat context carries 0.95–0.99 of the evidence).
+- As a chat agent's memory it is viable in design: predictable write and read costs, 2 s recall, two growth terms bounded by the topics item and the thread cap (10M ≈ 65k tokens, 0.04× a flat scan). Missing: a self-hosted filter, the gate's behaviour on time questions, a utility model for the context, and non-synthetic evidence.
+
+**Next.** Fix the gate (never empty an answerable question: fall back to the best candidates after widening; test on the 32 abstention questions against the 20 temporal ones), the context utility model, then the self-hosted filter.
+
 ## 2026-10-03 (late) — Adaptiveness one level at a time; levers for the asymmetry
 
 **What.** Redone per the loop: per-level stop rules in isolation at a 60k scan budget (share of raw mass; calibrated expected evidence left), against budget-only arms at 20k–60k as the token-matched reference, expectations written before the run. Within-theme ordering alternatives for the +21 / −12 asymmetry. All offline, no spend.
