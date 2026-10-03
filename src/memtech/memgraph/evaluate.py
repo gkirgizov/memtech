@@ -62,6 +62,12 @@ CONFIGS: dict[str, walk.Config | soft.SoftConfig | None] = {
     "soft-raw-themes-only": soft.SoftConfig(calibrated=False, thread_scan_cap=0, thread_share=1.0),
     "soft-raw-floor0.15": soft.SoftConfig(calibrated=False, gate_floor=0.15),
     "soft-raw-floor0.1": soft.SoftConfig(calibrated=False, gate_floor=0.1),
+    "soft-raw-lex50": soft.SoftConfig(calibrated=False, lexical_k=50),
+    "soft-raw-sess0.3": soft.SoftConfig(
+        calibrated=False, shares={"session": 0.45, "thread": 0.2, "block": 0.15, "message": 0.35}
+    ),
+    "soft-raw-first": soft.SoftConfig(calibrated=False, first_block=True),
+    "soft-raw-rules2": soft.SoftConfig(calibrated=False, rules_flag="rule2"),
     "soft-60k-threads0.4": soft.SoftConfig(
         calibrated=False,
         adaptive=None,
@@ -237,9 +243,11 @@ async def qa_rows(
     ledger_name: str = "ledger",
     qtypes: Sequence[str] = (),
     session_gran: str = "stopics",
+    dates_hint: bool = False,
 ) -> Path:
     scorer = make_scorer(variant, live, ledger_name, session_gran)
     tag = f"--{'+'.join(sorted(qtypes))}" if qtypes else ""
+    tag += "--dates" if dates_hint else ""
     out = RESULTS / "qa" / f"{variant}-graph-{name}{tag}--b{budget}.jsonl"
     assign = data.split(data.load(variant))
     n = 0
@@ -275,8 +283,14 @@ async def qa_rows(
                     )
                 else:
                     ctx = walk.context_text(g, q, res)
+                    prompt = qa.PROMPT.format(ctx or "(none)", q.date, q.question)
+                    if dates_hint:
+                        prompt = prompt.replace(
+                            "Answer (step by step):",
+                            qa.DATES_HINT.strip() + "\nAnswer (step by step):",
+                        )
                     row.update(
-                        prompt=qa.PROMPT.format(ctx or "(none)", q.date, q.question),
+                        prompt=prompt,
                         context_chars=len(ctx),
                         rubric=list(q.rubric),
                     )
@@ -329,6 +343,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     ap.add_argument("--by-type", action="store_true", help="group by question type")
     ap.add_argument("--session-gran", default="stopics", help="session item rows: stopics | shead")
     ap.add_argument("--qtypes", nargs="*", default=(), help="qa: only these question types")
+    ap.add_argument("--dates-hint", action="store_true", help="qa: ask for unambiguous dates")
     a = ap.parse_args(argv)
     if a.what == "compare":
         out = compare(
@@ -342,7 +357,9 @@ def main(argv: Sequence[str] | None = None) -> None:
             session_gran=a.session_gran,
         )
     else:
-        out = qa_rows(a.variant, a.config, a.budget, a.live, a.ledger, a.qtypes, a.session_gran)
+        out = qa_rows(
+            a.variant, a.config, a.budget, a.live, a.ledger, a.qtypes, a.session_gran, a.dates_hint
+        )
     print(asyncio.run(out))
 
 

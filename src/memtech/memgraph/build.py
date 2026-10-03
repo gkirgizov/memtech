@@ -91,6 +91,13 @@ def build(
         path = rules.rules_path(variant)
         rule_rows = load_rows(path) if path.exists() else []
     g.flags["rule"] = {g.index[r["id"]]: r["rule"] for r in rule_rows if r["id"] in g.index}
+    v2 = RESULTS / f"rules2-{variant}.jsonl"  # repair 3: strict flag, revised rules retired
+    if v2.exists():
+        g.flags["rule2"] = {
+            g.index[r["id"]]: (0.0 if r["revised_by"] else r["rule"])
+            for r in load_rows(v2)
+            if r["id"] in g.index
+        }
     if theme_rows is None:
         path = RESULTS / f"themes-{variant}.jsonl"
         theme_rows = load_rows(path) if path.exists() else []

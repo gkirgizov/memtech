@@ -27,6 +27,10 @@ PROMPT = (
     "relevant information, and then reason over the information to get the answer.\n\n\n"
     "History Chats:\n\n{}\n\nCurrent Date: {}\nQuestion: {}\nAnswer (step by step):"
 )
+DATES_HINT = (
+    " Write every date with the month spelled out (for example 'May 1, 2024'), never as "
+    "ambiguous digits."
+)
 REPLY_CAP = 2000  # assistant replies average 1.7k chars and carry little of the user's facts
 
 

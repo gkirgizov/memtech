@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import math
+import re
 from dataclasses import dataclass, field
 
 from memtech.dmm import data, ledger
@@ -41,9 +42,12 @@ class SoftConfig:
     widen: float = 2.0
     rules_chars: int = 2000
     rules_tau: float = 0.5
+    rules_flag: str = "rule"  # rule = the v1 flag; rule2 = strict flag with revisions retired
     session_gran: str = "stopics"  # session item: its thread titles (7× cheaper) | shead = openings
     calibrated: bool = True  # calibrated probabilities for scan allocation and the gate
     calibrated_context: bool = False  # cross-level admission needs a utility model, not just p
+    first_block: bool = False  # "first / initial / earliest" questions also open the earliest
+    # candidate block whose score clears 0.3 (repair 7)
     themes: bool = True  # scan threads through themes when the graph has them
     thread_scan_cap: int = 150  # score every thread up to this many; above, themes allocate
     thread_mass: float | None = None  # keep threads in score order up to this share of their mass
@@ -52,6 +56,9 @@ class SoftConfig:
     # evidence left unopened falls below `remaining_eps`
     remaining_eps: float = 0.5
     thread_share: float = 0.5  # most of the context budget threads may take (1.0 = no cap)
+
+
+_FIRST = re.compile(r"\b(first|initial(ly)?|earliest|originally|at first)\b", re.I)
 
 
 def _p(level: str, p: dict, cfg: SoftConfig) -> dict:
@@ -173,6 +180,10 @@ async def recall(g: Graph, q: data.Question, scorer: walk.Scorer, cfg: SoftConfi
             pb = calib.apply("block", res.p_block)
         cands = [(b, pb[b], _child_cost(g, "message", b)) for b in pb if b not in opened_blocks]
         opened = _greedy(cands, cfg.shares["block"] * scan, **_stop(cfg, "block"))
+        if cfg.first_block and _FIRST.search(q.question):
+            early = [b for b in pb if pb[b] >= 0.3]
+            if early:
+                opened.append(min(early))  # node ids follow storage order
         opened_blocks.update(opened)
         res.blocks_opened = sorted(opened_blocks)
         wanted = set(g.children("child", res.blocks_opened)) | set(lexical)
@@ -220,7 +231,7 @@ def assemble(g: Graph, q: data.Question, res: walk.Result, cfg: SoftConfig) -> N
     # with calibrated admission a relevant thread counts for the evidence blocks it cites (dev
     # mean); with raw admission units are the filter's own scale and threads enter after messages
     k_thread = calib.param("thread_blocks_per_hit", 1.0) if ctx.calibrated else 1.0
-    rule_p = g.flags.get("rule", {})
+    rule_p = g.flags.get(cfg.rules_flag) or g.flags.get("rule", {})
     used = 0
     flagged = [m for m, v in rule_p.items() if v >= cfg.rules_tau]
     for m in sorted(flagged, key=lambda m: -rule_p[m]):
