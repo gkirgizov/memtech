@@ -358,15 +358,44 @@ def review(slug: str) -> Path:
     return path
 
 
+def sample(slug: str, n: int, ability: str = "", seed: int = 0) -> str:
+    """Questions with their provenance: the cited turns' ids, dates and text, for eyeballing."""
+    d = json.loads((OUT / f"{slug}.json").read_text())
+    turns = {t["id"]: t for s in d["sessions"] for t in s["turns"]}
+    qs = [q for q in d["questions"] if not ability or q["ability"] == ability]
+    random.Random(seed).shuffle(qs)
+    out = []
+    for q in qs[:n]:
+        out.append(f"### {q['qid']} ({'verified' if q.get('verified') else 'unverified'})")
+        out.append(f"Q: {q['question']}\nA: {q['answer']}\nrubric: {q['rubric']}")
+        if q.get("stale"):
+            out.append(f"stale (earlier value) turns: {q['stale']}")
+        for i in q["evidence"]:
+            t = turns.get(i)
+            if t:
+                out.append(
+                    f"  evidence {i} ({t['date']}):\n    user: {t['text'][:500]!r}\n"
+                    f"    assistant: {t['reply'][:300]!r}"
+                )
+        if not q["evidence"]:
+            out.append("  evidence: none (abstention question)")
+        out.append("")
+    return "\n".join(out)
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["build", "review"])
+    ap.add_argument("cmd", choices=["build", "review", "sample"])
     ap.add_argument("--project", required=True)
     ap.add_argument("--model", default="openai/gpt-4.1-mini")
     ap.add_argument("--key-env", default="OPENROUTER_API")
+    ap.add_argument("-n", type=int, default=5)
+    ap.add_argument("--ability", default="")
     a = ap.parse_args(argv)
     if a.cmd == "build":
         print(asyncio.run(build(a.project, a.model, a.key_env)))
+    elif a.cmd == "sample":
+        print(sample(a.project, a.n, a.ability))
     else:
         print(review(a.project))
 

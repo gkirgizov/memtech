@@ -31,6 +31,8 @@ The full plan with verified stack facts is in [`docs/foundation-plan.md`](docs/f
     scripts/           thin executable glue (lm-eval wrapper, dataset freeze, ...)
     skypilot/          launch specs per workload
     src/memtech/       thin library glue (registry, analysis) — nothing framework-like
+    src/memtech/dmm/   decision-model memory track: filter clients, benchmarks, claude_* (your Claude Code projects as memory benchmarks, see docs/claude-datasets.md)
+    src/memtech/memgraph/  the memory graph: store, walk, soft read path, writer, evaluation
     tests/             CPU-only; GPU work never runs locally (no macOS triton)
     third_party/       submodules: zoology (upstream pin), flame (our fork)
 

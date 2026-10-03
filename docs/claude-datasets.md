@@ -1,0 +1,57 @@
+# Memory benchmarks from Claude Code projects
+
+Real multi-session work as a memory benchmark: a project's transcripts under `~/.claude/projects/<slug>/` become a history, typed facts are extracted from it, questions of BEAM's seven abilities are synthesized from the facts with their evidence turns, each question is checked against the turns it cites, and a review sheet lets the person who lived the sessions strike what is wrong. Everything stays under `data/claude/` (git-ignored); transcripts never enter the repository.
+
+```
+uv run python -m memtech.dmm.claude_sessions stats --project=<slug>          # size and cost, free
+uv run --env-file .env python -m memtech.dmm.claude_dataset build --project=<slug>
+uv run python -m memtech.dmm.claude_dataset sample --project=<slug> -n 5 [--ability knowledge_update]
+uv run python -m memtech.dmm.claude_dataset review --project=<slug>          # regenerate the sheet
+```
+
+The slug starts with a dash, so it must be passed as `--project=<slug>`.
+
+## What a turn is
+
+One typed user prompt and the assistant text that followed it, with the prompt's date. Tool calls, tool results, thinking blocks, local commands and sidechains (subagent conversations) are dropped: the memory is about what the two parties said to each other. Prompts are cut at 6,000 characters and replies at 4,000. Sessions with fewer than 10 turns are skipped. Ids follow the benchmark convention `c1s<session>_<turn>`.
+
+## How facts are extracted
+
+Per block of 10 turns, one call to the writer model (gpt-4.1-mini by default) with the turns numbered `[1]..[10]`, asking for JSON lines `{type, attribute, value, turns}` where `type` is one of decision, preference, rule, value, event, plan, update and `turns` lists the bracketed numbers the fact comes from. The numbers are mapped back to turn ids; a fact without a source is discarded. This is a plain model call, not an agent: no tools, no retries beyond rate limits, temperature 0.
+
+## How questions are made
+
+From the facts, per ability, up to six questions, each by one model call with a template prompt and a JSON answer `{question, answer, rubric}`:
+
+- information extraction: one fact → a question whose answer is that fact;
+- knowledge update: two facts on the same attribute (attributes matched by word overlap ≥ 0.5) with different values and dates → "what is the current …", with the earlier turns recorded as `stale`;
+- temporal reasoning: one dated fact → "when did …", answer the date;
+- instruction following: a rule or preference → a later request a good assistant must handle by applying it;
+- event ordering: a topic with facts on 3+ distinct dates → "in what order …";
+- summarization: the same topics → "summarize what we did about …", rubric of three facts;
+- abstention: a fact → a question about a closely related attribute the user never mentioned, answer "no information".
+
+Rubric items are the checkable statements BEAM's judge scores, so the same QA harness and judge run unchanged.
+
+## How questions are verified
+
+Each non-abstention question goes to the model once more with the full text of its cited turns: "is the proposed answer fully supported by the evidence and unambiguous?" → `{supported, reason}`. Only `verified: true` questions are loaded as the benchmark; the reason is kept in the JSON. Abstention questions are marked verified and left to the human, since there is nothing to cite. This is a model check, not an agent-based one (`claude -p` is not involved); it catches wrong sources and over-reaching answers, not subtle misreadings, which is what the review sheet is for.
+
+## How to look at it
+
+- `data/claude/<slug>-review.md`: every question with its answer, rubric and the opening of each evidence turn; set `verified` to false in the JSON for anything wrong.
+- `claude_dataset sample -n 5 --ability …`: random questions with full provenance, the cited turns' ids, dates, user text and assistant reply, and the stale turns for updates.
+- `data/claude/<slug>.json`: sessions with turns, the facts (each with its source turns), the questions.
+
+## Running the memory on it
+
+The variant `claude:<slug>` loads through `data.load`, so every existing tool works: `memgraph.attach build claude:<slug> --mode titles` writes the ledger, `dmm.run bm25 / filter jev --gran turn|stopics` scores it, `memgraph.evaluate qa --variant claude:<slug> --live` builds graph rows, `dmm.qa build` the flat rows, and the usual eval config judges them.
+
+## First numbers (2026-10-03)
+
+| project | sessions | turns | characters | facts | questions (verified) | build cost |
+|---|---|---|---|---|---|---|
+| memtech (this repo) | 2 | 96 | 0.4M | 199 | 30 (27) | $0.05 |
+| ARC-AGI-3-Kaggle-Starter | 14 | 956 | 2.8M | 1,794 | 38 (35), all seven abilities | ≈ $0.35 |
+
+Across the 22 local projects there are about 1,400 typed turns; most projects are too short to carry questions.
