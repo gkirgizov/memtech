@@ -2,6 +2,19 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-10-03 (loss analysis on real data) — The gap is geometry, and the dataset is noisy
+
+**What.** The ARC gap (graph 0.548 vs flat 0.688, n = 35) decomposed per decisive case by three analysts following the new `loss-analysis` skill, each replaying the cached walk to the decision point that dropped the evidence; code claims re-checked; corpus geometry measured against BEAM on the same scorer. Report: `06-real-transcript-gap.md`. Spend $0.
+
+**Conclusions.**
+- Nothing is lost at assembly, the gate is a minor cause (1 of 10), and the session screen ranks correctly. The losses sit upstream, in constants that encode BEAM's unit geometry: 150-char heads of 2.4k-char turns (3 losses; the same turn scores 0.63 whole and 0.10 through its heads), a session whose opening cost exceeds the session share because it holds 38% of the corpus (1 loss + 2 contributing), threads scored on 1,500 chars and shown whole under an 8k cap so that 54% of facts can never be shown (1 loss), admission by P per token that discards the densest turns.
+- Two abstention losses are confident answers over a filled context (a pasted table, a paraphrased thread); the gate decides fill or empty and nothing checks sufficiency. They cost more than the two empties did.
+- Aggregation is not where the gap lives (+0.04 on 8 questions); both of its losses are judge errors and one win is a flat-arm packer bug.
+- The dataset is noisy: 2 judge errors among 10 losses, 1 defective ordering question (verbatim-identical "events") accepted by the verifier, 6 echo answers correct in both arms without the cited evidence, facts in assistant replies that no scorer reads. ARC at n = 35 ranks mechanisms; it cannot confirm a repair. Offline coverage against all restatements of a fact is the metric on real data; QA confirmation needs a quote-requiring judge and several projects.
+- Generalization is the real problem: every constant was right for small, uniform units with facts in user messages and equal sessions. The fix is corpus-free atoms (bounded segments), gist items, budgets in confidence mass, learned pieces refit from the project's own labels, writer judged on fact recall, and a coverage ladder that can tell mechanisms apart. BEAM stays as the regression set.
+
+**Next.** The plan in `06-real-transcript-gap.md`: coverage ladder and measurement repairs first ($0.3), then the atom block (segments, size-free opening, admission by P; ≈ $1.5), then thread segments, replies in the item, writer fact recall, sufficiency check, per-corpus refit, confirmation on three projects with BEAM held-out at equal budget (≈ $5 Jev, ≈ $3 Prime after a top-up). Not on the plan: tuning the gate, the shares or the scan budget on ARC.
+
 ## 2026-10-03 (repairs run, real data) — Most repairs die in QA; the design does not transfer to real transcripts
 
 **What.** Plan v5 repairs 1–5 and 7 run to QA (6, writer fidelity, not run). A tool that turns any Claude Code project into a memory benchmark (`docs/claude-datasets.md`), built on this repo (30 questions, 27 verified) and on the largest local project, ARC-AGI (956 turns, 2.8M characters, 1,794 facts, 35 verified questions), then the memory run on the ARC history against flat. Spend ≈ $2.65 for the day's second half; total $45.46.

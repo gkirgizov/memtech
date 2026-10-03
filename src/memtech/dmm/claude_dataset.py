@@ -42,13 +42,14 @@ CLAUDE_FLAGS = (
     "--output-format", "json",
 )  # fmt: skip
 BLOCK = 10
+TEXT_WINDOW = 2500  # chars of a turn the extractor sees; the verifier sees the same
+REPLY_WINDOW = 1500
 PER_ABILITY = 6
 ABILITIES = (
     "information_extraction",
     "knowledge_update",
     "temporal_reasoning",
     "instruction_following",
-    "event_ordering",
     "summarization",
     "abstention",
 )
@@ -90,11 +91,6 @@ QUESTION_PROMPT = {
         '"rubric": ["the reply applies: <instruction>"]}} with the instruction filled in.\n\n'
         "Instruction ({date}): {fact}"
     ),
-    "event_ordering": (
-        "Dated events on one topic. Write a question asking in what order these happened, without "
-        'hinting at the order. Return JSON: {{"question": ..., "answer": the events in order with '
-        "dates, \"rubric\": [one statement per adjacent pair: '<A> before <B>']}}.\n\n{facts}"
-    ),
     "summarization": (
         "Facts on one topic. Write a question asking the assistant to summarize what the user did "
         'or decided about this topic. Return JSON: {{"question": ..., "answer": a short summary, '
@@ -109,10 +105,25 @@ QUESTION_PROMPT = {
     ),
 }
 VERIFY_PROMPT = (
-    "Question: {question}\nProposed answer: {answer}\n\nEvidence turns from the conversation:\n"
-    "{evidence}\n\nIs the proposed answer fully supported by the evidence and unambiguous (no "
-    "other reading of the evidence gives a different answer)? Reply with JSON: "
+    "Question: {question}\nProposed answer: {answer}\n\nEvidence turns from the conversation, "
+    "each with its date:\n{evidence}\n\nIs the proposed answer fully supported by the evidence "
+    "and unambiguous (no other reading of the evidence gives a different answer)? Reply with "
+    'JSON: {{"supported": true|false, "reason": one sentence}}.'
+)
+VERIFY_UPDATE_PROMPT = (
+    "Question: {question}\nProposed answer, the current value: {answer}\n\nEarlier turns, said "
+    "to give the value that was later replaced:\n{stale}\n\nLater turns, said to give the current "
+    "value:\n{evidence}\n\nTwo checks, both must hold: the later turns state the proposed answer "
+    "as the value of what the question asks about; the earlier turns state a different, earlier "
+    "value of the same thing, which the later turns replaced. Reply with JSON: "
     '{{"supported": true|false, "reason": one sentence}}.'
+)
+VERIFY_INSTRUCTION_PROMPT = (
+    "The evidence turns are said to contain a standing instruction or preference the user gave.\n"
+    "A later request: {question}\nHow a good reply applies the instruction: {answer}\n\nEvidence "
+    "turns:\n{evidence}\n\nDoes the user state that instruction in the evidence (in the user's "
+    "own words, not as the assistant's plan), and is the request one it applies to? Reply with "
+    'JSON: {{"supported": true|false, "reason": one sentence}}.'
 )
 
 
@@ -199,10 +210,10 @@ def _json_obj(text: str) -> dict | None:
         return None
 
 
-def history(slug: str) -> list[dict]:
+def history(slug: str, automated: bool = False) -> list[dict]:
     """Sessions with numbered turns; ids follow the benchmark convention c1s<k>_<i>."""
     out = []
-    for k, (sid, turns) in enumerate(cs.load_project(slug).items()):
+    for k, (sid, turns) in enumerate(cs.load_project(slug, automated=automated).items()):
         out.append(
             {
                 "id": f"c1s{k}",
@@ -223,7 +234,8 @@ async def extract_facts(call, sessions: list[dict], progress: Progress | None = 
     async def one(sess: dict, start: int) -> None:
         block = sess["turns"][start : start + BLOCK]
         listing = "\n\n".join(
-            f"[{n + 1}] ({t['date']})\nUser: {t['text'][:2500]}\nAssistant: {t['reply'][:1500]}"
+            f"[{n + 1}] ({t['date']})\nUser: {t['text'][:TEXT_WINDOW]}\n"
+            f"Assistant: {t['reply'][:REPLY_WINDOW]}"
             for n, t in enumerate(block)
         )
         text = await call(FACTS_PROMPT.format(turns=listing))
@@ -260,7 +272,7 @@ def _pick(facts: list[dict], ability: str, rng: random.Random, n: int) -> list[d
         if f["attribute"]:
             by_attr[f["attribute"].lower()].append(f)
     if ability == "knowledge_update":
-        pairs = []
+        pairs, seen = [], set()
         keys = list(by_attr)
         words = {k: set(re.findall(r"[a-z0-9]+", k)) for k in keys}
         for i, k in enumerate(keys):
@@ -274,11 +286,13 @@ def _pick(facts: list[dict], ability: str, rng: random.Random, n: int) -> list[d
                 len(fs) >= 2
                 and fs[0]["value"] != fs[-1]["value"]
                 and fs[0]["date"] < fs[-1]["date"]
+                and (fs[0]["value"], fs[-1]["value"]) not in seen
             ):
+                seen.add((fs[0]["value"], fs[-1]["value"]))
                 pairs.append({"fact0": fs[0], "fact": fs[-1]})
         rng.shuffle(pairs)
         return pairs[:n]
-    if ability in ("event_ordering", "summarization"):
+    if ability == "summarization":
         topics = [fs for fs in by_attr.values() if len({f["date"] for f in fs}) >= 3]
         rng.shuffle(topics)
         return [{"facts": fs[:6]} for fs in topics[:n]]
@@ -342,32 +356,42 @@ async def synthesize(
 async def verify(
     call, questions: list[dict], turns_by_id: dict[str, dict], progress: Progress | None = None
 ) -> None:
+    def listing(ids: list[str]) -> str:
+        return "\n\n".join(
+            f"[{i}] ({turns_by_id[i]['date']}) User: {turns_by_id[i]['text'][:TEXT_WINDOW]}\n"
+            f"Assistant: {turns_by_id[i]['reply'][:REPLY_WINDOW]}"
+            for i in ids
+            if i in turns_by_id
+        )
+
     async def one(q: dict) -> None:
         if q["ability"] == "abstention":
             q["verified"] = True  # checked by the human: nothing to cite
             return
-        ev = "\n\n".join(
-            f"[{i}] ({turns_by_id[i]['date']}) User: {turns_by_id[i]['text'][:1500]}\n"
-            f"Assistant: {turns_by_id[i]['reply'][:800]}"
-            for i in q["evidence"]
-            if i in turns_by_id
-        )
-        obj = _json_obj(
-            await call(
-                VERIFY_PROMPT.format(question=q["question"], answer=q["answer"], evidence=ev),
-                300,
-            )
-        )
+        fields = {
+            "question": q["question"],
+            "answer": q["answer"],
+            "evidence": listing(q["evidence"]),
+        }
+        if q["ability"] == "knowledge_update":
+            prompt = VERIFY_UPDATE_PROMPT.format(stale=listing(q["stale"]), **fields)
+        elif q["ability"] == "instruction_following":
+            prompt = VERIFY_INSTRUCTION_PROMPT.format(**fields)
+        else:
+            prompt = VERIFY_PROMPT.format(**fields)
+        obj = _json_obj(await call(prompt, 300))
         q["verified"] = bool(obj and obj.get("supported"))
         q["verify_note"] = (obj or {}).get("reason", "")
 
     await _gather(progress, "verification", [one(q) for q in questions])
 
 
-async def build(name: str, model: str = "sonnet", openrouter: str = "", seed: int = 0) -> str:
+async def build(
+    name: str, model: str = "sonnet", openrouter: str = "", automated: bool = False, seed: int = 0
+) -> str:
     """`name` is the project slug, optionally with `@<version>` to keep several builds of it."""
     project = name.split("@")[0]
-    sessions = history(project)
+    sessions = history(project, automated)
     turns_by_id = {t["id"]: t for s in sessions for t in s["turns"]}
     today = max(t["date"] for t in turns_by_id.values())
     async with contextlib.AsyncExitStack() as stack:
@@ -396,6 +420,7 @@ async def build(name: str, model: str = "sonnet", openrouter: str = "", seed: in
             {
                 "project": project,
                 "writer": writer,
+                "automated_turns": automated,
                 "sessions": sessions,
                 "facts": facts,
                 "questions": questions,

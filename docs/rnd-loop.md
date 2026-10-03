@@ -17,7 +17,7 @@ How experiments are set up and reviewed on this track, written to be automated l
 ## After an experiment (reviewer)
 
 - Did the result come from the mechanism or from the harness (parser, prompt format, cache, split)? Replay a few failures with ground truth before believing a verdict.
-- Decompose a loss by stage (grouping vs scoring; recall vs ranking vs budget) before killing a hypothesis.
+- Decompose a loss by stage (grouping vs scoring; recall vs ranking vs budget) before killing a hypothesis. The procedure is the `loss-analysis` skill (`.claude/skills/loss-analysis/SKILL.md`): per decisive case, walk the decision points in order, stop at the first that dropped the evidence, count causes, keep judge noise separate, rank repairs by cases fixed.
 - A hypothesis with a strong structural prior gets a constructive second test (build it so it works by construction, then learn the discriminating projection), not a one-shot rejection.
 - Which knobs were hard caps? Would soft allocation at the same budget change the verdict?
 - What did it cost against the estimate; what goes in `docs/components.md`, `results/runs.jsonl`, `docs/cost-ledger.md`, `JOURNAL.md`?

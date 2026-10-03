@@ -1,6 +1,6 @@
 # Memory benchmarks from Claude Code projects
 
-Real multi-session work as a memory benchmark: a project's transcripts under `~/.claude/projects/<slug>/` become a history, typed facts are extracted from it, questions of BEAM's seven abilities are synthesized from the facts with their evidence turns, each question is checked against the turns it cites, and a review sheet lets the person who lived the sessions strike what is wrong. Everything stays under `data/claude/` (git-ignored); transcripts never enter the repository.
+Real multi-session work as a memory benchmark: a project's transcripts under `~/.claude/projects/<slug>/` become a history, typed facts are extracted from it, questions of six of BEAM's abilities are synthesized from the facts with their evidence turns, each question is checked against the turns it cites, and a review sheet lets the person who lived the sessions strike what is wrong. Everything stays under `data/claude/` (git-ignored); transcripts never enter the repository.
 
 ```
 uv run python -m memtech.dmm.claude_sessions stats --project=<slug>   # size and cost, free
@@ -14,7 +14,7 @@ The writer is the local `claude -p` with sonnet at high effort, four calls at a 
 
 ## What a turn is
 
-One typed user prompt and the assistant text that followed it, with the prompt's date. Tool calls, tool results, thinking blocks, local commands and sidechains (subagent conversations) are dropped: the memory is about what the two parties said to each other. Prompts are cut at 6,000 characters and replies at 4,000. Sessions with fewer than 10 turns are skipped. Ids follow the benchmark convention `c1s<session>_<turn>`.
+One typed user prompt and the assistant text that followed it, with the prompt's date. Tool calls, tool results, thinking blocks, local commands and sidechains (subagent conversations) are dropped, and so are the "user" turns nobody typed: stop-hook feedback, task notifications, teammate messages, compaction summaries, `/context` dumps, interrupted requests, slash commands. On ARC they are two thirds of the turns, and they produce noise facts and wrong dates. `build --automated` keeps them. The memory is about what the two parties said to each other. Prompts are cut at 6,000 characters and replies at 4,000. Sessions with fewer than 10 turns are skipped. Ids follow the benchmark convention `c1s<session>_<turn>`.
 
 ## How facts are extracted
 
@@ -28,15 +28,14 @@ From the facts, per ability, up to six questions, each by one model call with a 
 - knowledge update: two facts on the same attribute (attributes matched by word overlap ≥ 0.5) with different values and dates → "what is the current …", with the earlier turns recorded as `stale`;
 - temporal reasoning: one dated fact → "when did …", answer the date;
 - instruction following: a rule or preference → a later request a good assistant must handle by applying it;
-- event ordering: a topic with facts on 3+ distinct dates → "in what order …";
-- summarization: the same topics → "summarize what we did about …", rubric of three facts;
+- summarization: a topic with facts on 3+ distinct dates → "summarize what we did about …", rubric of three facts;
 - abstention: a fact → a question about a closely related attribute the user never mentioned, answer "no information".
 
 Rubric items are the checkable statements BEAM's judge scores, so the same QA harness and judge run unchanged.
 
 ## How questions are verified
 
-Each non-abstention question goes to the model once more with the full text of its cited turns: "is the proposed answer fully supported by the evidence and unambiguous?" → `{supported, reason}`. Only `verified: true` questions are loaded as the benchmark; the reason is kept in the JSON. Abstention questions are marked verified and left to the human, since there is nothing to cite. This is a model check, not an agent: it catches wrong sources and over-reaching answers, not subtle misreadings, which is what the review sheet is for.
+Each non-abstention question goes to the model once more with its cited turns, shown exactly as the extractor saw them: "is the proposed answer fully supported by the evidence and unambiguous?" → `{supported, reason}`. An update question also shows the stale turns, and the check is that they state an earlier, different value of the same thing. An instruction-following question is checked for the instruction being the user's own words and the invented request being one it applies to. Only `verified: true` questions are loaded as the benchmark; the reason is kept in the JSON. Abstention questions are marked verified and left to the human, since there is nothing to cite. This is a model check, not an agent: it catches wrong sources and over-reaching answers, not subtle misreadings, which is what the review sheet is for.
 
 ## How to look at it
 
