@@ -5,11 +5,11 @@ Real multi-session work as a memory benchmark: a project's transcripts under `~/
 ```
 uv run python -m memtech.dmm.claude_sessions stats --project=<slug>          # size and cost, free
 uv run --env-file .env python -m memtech.dmm.claude_dataset build --project=<slug>
-uv run python -m memtech.dmm.claude_dataset sample --project=<slug> -n 5 [--ability knowledge_update]
+uv run datasets sample claude:<slug> -n 5 [--type knowledge_update]
 uv run python -m memtech.dmm.claude_dataset review --project=<slug>          # regenerate the sheet
 ```
 
-The slug starts with a dash, so it must be passed as `--project=<slug>`.
+The slug starts with a dash, so it must be passed as `--project=<slug>`. `uv run datasets` lists every benchmark on disk, BEAM, LoCoMo and LongMemEval included, and `stats` and `sample` work on any of them.
 
 ## What a turn is
 
@@ -40,7 +40,7 @@ Each non-abstention question goes to the model once more with the full text of i
 ## How to look at it
 
 - `data/claude/<slug>-review.md`: every question with its answer, rubric and the opening of each evidence turn; set `verified` to false in the JSON for anything wrong.
-- `claude_dataset sample -n 5 --ability …`: random questions with full provenance, the cited turns' ids, dates, user text and assistant reply, and the stale turns for updates.
+- `uv run datasets sample claude:<slug> -n 5 --type …`: random verified questions with full provenance, the cited turns' ids, dates, user text and assistant reply, and the stale turns for updates. `uv run datasets stats claude:<slug>` gives the size and the questions per ability.
 - `data/claude/<slug>.json`: sessions with turns, the facts (each with its source turns), the questions.
 
 ## Running the memory on it

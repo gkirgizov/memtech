@@ -7,6 +7,9 @@ dependencies = [
     "verifiers>=0.3.0",
 ]
 
+[project.scripts]
+datasets = "memtech.dmm.datasets:main"
+
 [dependency-groups]
 dev = [
     "ruff>=0.12",
