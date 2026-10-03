@@ -2,6 +2,18 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-10-03 (repairs run, real data) — Most repairs die in QA; the design does not transfer to real transcripts
+
+**What.** Plan v5 repairs 1–5 and 7 run to QA (6, writer fidelity, not run). A tool that turns any Claude Code project into a memory benchmark (`docs/claude-datasets.md`), built on this repo (30 questions, 27 verified) and on the largest local project, ARC-AGI (956 turns, 2.8M characters, 1,794 facts, 35 verified questions), then the memory run on the ARC history against flat. Spend ≈ $2.65 for the day's second half; total $45.46.
+
+**Conclusions.**
+- Judge floor: a quarter of the measured gap on the decisive cases is judge noise (majority-of-3 moves the mean Δ from −0.478 to −0.367 and flips 3 of 21 winners); the rest is real.
+- Gate floor: fixes temporal (+0.125) and knowledge update (+0.100) on BEAM, costs LoCoMo's unanswerable questions −0.057 and BEAM abstention −0.10: one dial between answerable recall and abstention, no net gain; default unchanged.
+- Dates hint, earliest-block rule, wider lexical feeder, strict rules flag: all null or negative in QA. The lexical widening recovered temporal and extraction *coverage* to the flat level offline and moved accuracy 0.000 / −0.008; the strict flag dropped rules the benchmark relies on (instruction −0.075, preference −0.071). Offline coverage is a weak predictor of accuracy, again, and repairs aimed at 2–4 cases are inside the judge's noise.
+- Real transcripts: on the ARC project the graph scores 0.548 against flat 0.688 (−0.140, CI touching zero at n = 35), with evidence in context 0.10 vs 0.29 and 7 empty contexts. Turns average ~3k characters of code and pasted output; a 16k context holds five, a block head shows 150 characters of each, the session screen and rule flags were trained on BEAM. The design tuned on synthetic dialogue does not transfer to this data as it stands. That is the gap to work on next, and the dataset tool is how to measure it.
+
+**Next.** Make the real-data gap the target: items and blocks sized for long turns (segments per turn, heads from the whole turn), a session screen and rule flag refit on Claude transcripts (the dataset tool gives labels), and the QA harness on 3–5 projects with the user's review of the questions.
+
 ## 2026-10-03 (repairs) — Where the benchmark's losses come from, and the repair series
 
 **What.** Three Sonnet analysts read all 90 temporal, extraction and knowledge-update cases (16 losses, 10 wins) with both arms' prompts, answers and judge verdicts (`docs/analyses/loss-*.md`). The three levers on the titles ledger ran ($0.68, estimate 0.25: 117 segments per held-out conversation). Plan v5 in the design doc.

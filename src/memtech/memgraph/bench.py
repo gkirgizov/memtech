@@ -41,7 +41,7 @@ def answers(stems: Sequence[str]) -> dict[str, dict]:
 
 
 def group_of(r: dict, dataset: str, by_type: bool = False) -> str:
-    if dataset == "locomo" or by_type:
+    if dataset != "beam" or by_type:
         return r.get("qtype", "?")
     if r.get("qtype") == "abstention":
         return "abstention"
@@ -57,7 +57,7 @@ def table(dataset: str, arm: Sequence[str], ref: Sequence[str], by_type: bool = 
         "split | group | n | arm | ref | Δ [95% CI] | cost per q arm / ref",
         " | ".join("---" for _ in range(7)),
     ]
-    splits = ("dev", "held-out") if dataset == "beam" else ("all",)
+    splits = ("dev", "held-out") if dataset == "beam" else ("all",)  # claude: one split
     for split in splits:
         qids = [
             q for q in shared if dataset != "beam" or (offline.conv(q) <= 5) == (split == "dev")
@@ -83,7 +83,7 @@ def table(dataset: str, arm: Sequence[str], ref: Sequence[str], by_type: bool = 
 
 def main(argv: Sequence[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("dataset", choices=["beam", "locomo"])
+    ap.add_argument("dataset", choices=["beam", "locomo", "claude"])
     ap.add_argument("--arm", required=True, nargs="+", help="tasks-file stems of the arm")
     ap.add_argument("--ref", required=True, nargs="+", help="tasks-file stems of the reference")
     ap.add_argument("--by-type", action="store_true")
