@@ -1,7 +1,8 @@
 """Look into any benchmark `data.load` knows: what is on disk, how big it is, and random questions
-with the turns that answer them.
+with the turns that answer them. Claude Code projects are built here too; the rest are downloads.
 
     uv run datasets                                    # names on disk
+    uv run datasets build claude:<slug>
     uv run datasets stats beam-1m:5
     uv run datasets sample claude:<slug> -n 5 --type knowledge_update
 """
@@ -9,15 +10,20 @@ with the turns that answer them.
 from __future__ import annotations
 
 import argparse
+import asyncio
 import random
 import re
 import statistics
 from collections import Counter
 from collections.abc import Sequence
+from pathlib import Path
+
+from dotenv import load_dotenv
 
 from memtech.dmm import beam, claude_dataset, data, locomo
 
 SHOWN_EVIDENCE = 10
+ENV = Path(__file__).resolve().parents[3] / ".env"
 
 
 def _canon(turn_id: str) -> str:
@@ -107,8 +113,18 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("-n", type=int, default=5)
     p.add_argument("--type", default="", help="one question type, e.g. knowledge_update")
     p.add_argument("--seed", type=int, default=0)
+    p = sub.add_parser("build", help="claude:<slug> from ~/.claude/projects/<slug>")
+    p.add_argument("name")
+    p.add_argument("--model", default="openai/gpt-4.1-mini")
+    p.add_argument("--key-env", default="OPENROUTER_API")
     a = ap.parse_args(argv)
-    if a.cmd == "stats":
+    if a.cmd == "build":
+        kind, _, slug = a.name.partition(":")
+        if kind != "claude" or not slug:
+            raise SystemExit(f"only claude:<slug> is built here, got {a.name!r}")
+        load_dotenv(ENV)
+        print(asyncio.run(claude_dataset.build(slug, a.model, a.key_env)))
+    elif a.cmd == "stats":
         print(stats(a.name))
     elif a.cmd == "sample":
         print(sample(a.name, a.n, a.type, a.seed))

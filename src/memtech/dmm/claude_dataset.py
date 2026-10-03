@@ -2,9 +2,7 @@
 questions of BEAM's abilities synthesized from the facts with their evidence turns, each question
 verified against its cited turns, and a review sheet for the human who lived the sessions.
 
-    uv run --env-file .env python -m memtech.dmm.claude_dataset build \
-        --project=-Users-gkirgizov-dev-memtech
-    uv run python -m memtech.dmm.claude_dataset review --project=-Users-gkirgizov-dev-memtech
+    uv run datasets build claude:-Users-gkirgizov-dev-memtech
 
 Output: `data/claude/<slug>.json` (history + facts + questions; local only, never committed) and
 `data/claude/<slug>-review.md`. Load as `data.load("claude:<slug>")`.
@@ -12,14 +10,12 @@ Output: `data/claude/<slug>.json` (history + facts + questions; local only, neve
 
 from __future__ import annotations
 
-import argparse
 import asyncio
 import json
 import os
 import random
 import re
 from collections import defaultdict
-from collections.abc import Sequence
 from pathlib import Path
 
 import httpx
@@ -356,23 +352,6 @@ def review(slug: str) -> Path:
     path = OUT / f"{slug}-review.md"
     path.write_text("\n".join(lines))
     return path
-
-
-def main(argv: Sequence[str] | None = None) -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["build", "review"])
-    ap.add_argument("--project", required=True)
-    ap.add_argument("--model", default="openai/gpt-4.1-mini")
-    ap.add_argument("--key-env", default="OPENROUTER_API")
-    a = ap.parse_args(argv)
-    if a.cmd == "build":
-        print(asyncio.run(build(a.project, a.model, a.key_env)))
-    else:
-        print(review(a.project))
-
-
-if __name__ == "__main__":
-    main()
 
 
 def load(slug: str):

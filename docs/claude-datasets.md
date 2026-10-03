@@ -3,13 +3,12 @@
 Real multi-session work as a memory benchmark: a project's transcripts under `~/.claude/projects/<slug>/` become a history, typed facts are extracted from it, questions of BEAM's seven abilities are synthesized from the facts with their evidence turns, each question is checked against the turns it cites, and a review sheet lets the person who lived the sessions strike what is wrong. Everything stays under `data/claude/` (git-ignored); transcripts never enter the repository.
 
 ```
-uv run python -m memtech.dmm.claude_sessions stats --project=<slug>          # size and cost, free
-uv run --env-file .env python -m memtech.dmm.claude_dataset build --project=<slug>
+uv run python -m memtech.dmm.claude_sessions stats --project=<slug>   # size and cost, free
+uv run datasets build claude:<slug>                                    # dataset + review sheet
 uv run datasets sample claude:<slug> -n 5 [--type knowledge_update]
-uv run python -m memtech.dmm.claude_dataset review --project=<slug>          # regenerate the sheet
 ```
 
-The slug starts with a dash, so it must be passed as `--project=<slug>`. `uv run datasets` lists every benchmark on disk, BEAM, LoCoMo and LongMemEval included, and `stats` and `sample` work on any of them.
+`uv run datasets` lists every benchmark on disk, BEAM, LoCoMo and LongMemEval included, and `stats` and `sample` work on any of them.
 
 ## What a turn is
 

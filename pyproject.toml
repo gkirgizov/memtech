@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Benchmark infrastructure and baselines for in-loop learned LLM memory (memtech R&D program)"
 requires-python = ">=3.11"
 dependencies = [
+    "python-dotenv>=1",
     "verifiers>=0.3.0",
 ]
 
