@@ -92,6 +92,22 @@ Gaps seen so far: the session scan is the last read-cost term growing with histo
 
 **The soft system, defined once: the Model for Memory-Calibrated Decisions (MMCD).** Every node carries p(n) from the filter over its item, a scoring cost and a reading cost. Scanning opens a node's children when p(n) × expected value per scoring token ≥ λ; the context admits a node when p(n) per reading token ≥ μ; widening lowers λ until the best p clears the gate or the budget is spent. Calibration: per-level isotonic fits on dev labels with held-out ECE; a cross-level check that p(parent) ≥ max p(child) and ≈ 1 − Π(1 − p(child)), corrected per level where it fails; λ and μ from the knee of the dev coverage-versus-tokens curve, confirmed on held-out. The same definition is the later training objective: expected coverage under budget with softmax allocation over log p minus cost per sibling set, a learned temperature per level.
 
+## Plan v5 (2026-10-03): repairs that must not regress the gains
+
+Three case-by-case analyses of the benchmark's losses (`docs/analyses/loss-*.md`; 90 cases, 16 losses, 10 wins read in full) find six causes. By losses explained: the gate emptying an answerable question's context (4, plus 15% of temporal contexts); judge inconsistency on equivalent answers (4); the walk never scoring the evidence (2–3: session not opened, no thread and no BM25 hit; a different turn of the same date); the rules slot (3: a preference stated inside a question kept as a rule and never revised; a date-format rule inducing an ambiguous date; a rule carrying the session date); thread paraphrase (2: a hedge flattened into an assertion, a goal statement never written). Budget displacement by threads and rules, my prior hypothesis for information extraction, explains none of its losses. Each repair below names the metric that must hold.
+
+| # | repair | cases | test | must hold | ≈ $ |
+|---|---|---|---|---|---|
+| 1 | Judge floor first: majority-of-3 judging of the 26 decisive cases | measurement | re-judge | — | 0.1 |
+| 2 | Gate fallback: after widening, fill with the best candidates whenever BM25 has a hit or any candidate scores ≥ 0.15; empty only when both signals are near zero | 4 | offline empties by type on BEAM and LoCoMo; QA on temporal, knowledge update, extraction, abstention held-out (80 q) and LoCoMo adversarial (446 q) | abstention accuracy (0.80) and LoCoMo adversarial (+0.103) within −0.03 | 0.55 |
+| 3 | Rules hygiene at write time: the classifier excludes preferences embedded in questions and requires an explicit standing instruction; a later same-session message that revises a rule retires it (one filter question per rule) | 3 | offline rules-slot coverage of instruction and preference evidence; QA on instruction, preference, knowledge update held-out (60 q) | instruction 0.975, preference 0.904 within −0.03 | 0.25 |
+| 4 | Unambiguous dates in the answer prompt (month names) | 1–2 | QA temporal held-out (20 q) | nothing else touched | 0.05 |
+| 5 | Walk funnel: BM25 top-50 and 30% of sessions at equal tokens; segment items as the thread index (segments already scored for all 15 conversations) | 2–3 | offline coverage at matched tokens; then QA on extraction and temporal | tokens ≤ 0.4× flat; aggregation unchanged | 0.1 |
+| 6 | Thread writer fidelity: keep qualifiers and hedges, keep the message's own dates, write goal statements as facts | 2 | rebuild c1–c5, fidelity and aggregation QA | aggregation 0.578 within −0.03 | 0.6 |
+| 7 | Order-aware block choice for "first / initial" questions | 1 | offline | — | 0 |
+
+Order: 1 before anything (it sets the floor of what any repair can show), then 2 and 3 in parallel, 4 with 2's QA, 5 offline, 6 last.
+
 ## Not in v1
 
 Hubs above threads and thread splitting (a thread of 212 facts exists); supersession edges (typed probes were unreliable on BEAM); a dense or ANN top level; token-tensor items and the device port; notes v2 as message payload (a proven +0.02–0.07 that composes with everything here and is left out only to keep the first comparison clean).

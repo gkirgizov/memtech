@@ -2,6 +2,17 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-10-03 (repairs) — Where the benchmark's losses come from, and the repair series
+
+**What.** Three Sonnet analysts read all 90 temporal, extraction and knowledge-update cases (16 losses, 10 wins) with both arms' prompts, answers and judge verdicts (`docs/analyses/loss-*.md`). The three levers on the titles ledger ran ($0.68, estimate 0.25: 117 segments per held-out conversation). Plan v5 in the design doc.
+
+**Conclusions.**
+- Six causes, no single bug. The gate emptying answerable questions explains 4 of 16 losses and 15% of temporal contexts. Judge inconsistency on equivalent answers explains 4: a quarter of the measured gap is measurement, which sets the floor for every repair. The walk never scoring the evidence explains 2–3. The rules slot explains 3, in two forms: a preference inside a question kept as a rule and never revised, and rules that reshape the answer (an ambiguous date format, a session date). Thread paraphrase explains 2 (a flattened hedge, a goal never written). Budget displacement, my hypothesis for extraction, explains none of its losses; the funnel upstream of the budget does.
+- Supersession, latest-first rendering and date exclusion, the planned fixes for knowledge update, address a failure that did not occur in any case: no thread held a stale value that a newer one should have replaced. Deprioritized.
+- Segment items are the structural lever for threads: within a theme's quota the max over 10-fact segments orders best on both splits (0.943 vs 0.923 by thread score, 0.899 by size, held-out single-fact) and a full scan by max segment beats one by thread score on dev (0.978 vs 0.917). Score × facts is unstable across splits; length calibration adds nothing.
+
+**Next.** Plan v5 in order: judge floor, gate fallback, rules hygiene, unambiguous dates, funnel and segment items, writer fidelity.
+
 ## 2026-10-03 (benchmark) — The graph read path on every question of BEAM-1M and LoCoMo
 
 **What.** The soft path over the titles ledger (topics session item, all threads under a cap, threads at half the context, rules slot, gate with one widening) against the flat filter, both at 16k, all 300 BEAM-1M questions paired and all 1,986 LoCoMo questions paired, plus live cost and latency. Report: `05-memory-graph-benchmark.md`. Spend $3.80 (OpenRouter 2.12, Prime 1.68); total $42.13. Two harness mistakes cost time, not money: a LoCoMo QA run without the env file (401 on every call) and a chain waiting on a marker the harness's carriage returns never let match.
