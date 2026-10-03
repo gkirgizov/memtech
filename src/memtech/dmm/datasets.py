@@ -2,28 +2,25 @@
 with the turns that answer them. Claude Code projects are built here too; the rest are downloads.
 
     uv run datasets                                    # names on disk
-    uv run datasets build claude:<slug>
+    uv run datasets build claude:<slug>[@<version>]
     uv run datasets stats beam-1m:5
     uv run datasets sample claude:<slug> -n 5 --type knowledge_update
 """
 
 from __future__ import annotations
 
-import argparse
 import asyncio
 import random
 import re
 import statistics
 from collections import Counter
-from collections.abc import Sequence
-from pathlib import Path
+from typing import Annotated
 
-from dotenv import load_dotenv
+import typer
 
 from memtech.dmm import beam, claude_dataset, data, locomo
 
 SHOWN_EVIDENCE = 10
-ENV = Path(__file__).resolve().parents[3] / ".env"
 
 
 def _canon(turn_id: str) -> str:
@@ -103,35 +100,56 @@ def sample(name: str, n: int = 5, qtype: str = "", seed: int = 0) -> str:
     return "\n".join(out)
 
 
-def main(argv: Sequence[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(prog="datasets", description=__doc__.split("\n\n")[0])
-    sub = ap.add_subparsers(dest="cmd")
-    sub.add_parser("list", help="names on disk (the default)")
-    sub.add_parser("stats").add_argument("name")
-    p = sub.add_parser("sample")
-    p.add_argument("name")
-    p.add_argument("-n", type=int, default=5)
-    p.add_argument("--type", default="", help="one question type, e.g. knowledge_update")
-    p.add_argument("--seed", type=int, default=0)
-    p = sub.add_parser("build", help="claude:<slug> from ~/.claude/projects/<slug>")
-    p.add_argument("name")
-    p.add_argument("--model", default="openai/gpt-4.1-mini")
-    p.add_argument("--key-env", default="OPENROUTER_API")
-    a = ap.parse_args(argv)
-    if a.cmd == "build":
-        kind, _, slug = a.name.partition(":")
-        if kind != "claude" or not slug:
-            raise SystemExit(f"only claude:<slug> is built here, got {a.name!r}")
-        load_dotenv(ENV)
-        print(asyncio.run(claude_dataset.build(slug, a.model, a.key_env)))
-    elif a.cmd == "stats":
-        print(stats(a.name))
-    elif a.cmd == "sample":
-        print(sample(a.name, a.n, a.type, a.seed))
-    else:
-        print("\n".join(available()))
-        print("\nbeam-* and locomo take :<n> for the first n conversations, e.g. beam-1m:5")
+app = typer.Typer(
+    help=__doc__.split("\n\n")[0],
+    add_completion=False,
+    rich_markup_mode=None,
+    pretty_exceptions_show_locals=False,
+)
+
+
+@app.callback(invoke_without_command=True)
+def _default(ctx: typer.Context) -> None:
+    if ctx.invoked_subcommand is None:
+        list_()
+
+
+@app.command("list")
+def list_() -> None:
+    """Names on disk."""
+    print("\n".join(available()))
+    print("\nbeam-* and locomo take :<n> for the first n conversations, e.g. beam-1m:5")
+
+
+@app.command("stats")
+def stats_cmd(name: str) -> None:
+    """Questions, histories, evidence and question types."""
+    print(stats(name))
+
+
+@app.command("sample")
+def sample_cmd(
+    name: str,
+    n: Annotated[int, typer.Option("-n")] = 5,
+    qtype: Annotated[str, typer.Option("--type", help="e.g. knowledge_update")] = "",
+    seed: int = 0,
+) -> None:
+    """Random questions with their evidence and stale turns."""
+    print(sample(name, n, qtype, seed))
+
+
+@app.command("build")
+def build_cmd(
+    name: Annotated[str, typer.Argument(help="claude:<slug>[@<version>]")],
+    model: Annotated[str, typer.Option(help="for the local claude -p, at high effort")] = "sonnet",
+    openrouter: Annotated[str, typer.Option(metavar="MODEL", help="write with OpenRouter")] = "",
+) -> None:
+    """A benchmark from ~/.claude/projects/<slug>."""
+    kind, _, slug = name.partition(":")
+    if kind != "claude" or not slug:
+        raise SystemExit(f"only claude:<slug> is built here, got {name!r}")
+    print(asyncio.run(claude_dataset.build(slug, model, openrouter)))
 
 
 if __name__ == "__main__":
-    main()
+    app()

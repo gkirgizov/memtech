@@ -1530,6 +1530,8 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "python-dotenv" },
+    { name = "rich" },
+    { name = "typer" },
     { name = "verifiers" },
 ]
 
@@ -1572,6 +1574,8 @@ train = [
 [package.metadata]
 requires-dist = [
     { name = "python-dotenv", specifier = ">=1" },
+    { name = "rich", specifier = ">=13" },
+    { name = "typer", specifier = ">=0.12" },
     { name = "verifiers", specifier = ">=0.3.0" },
 ]
 

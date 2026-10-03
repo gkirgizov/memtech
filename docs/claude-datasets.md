@@ -4,11 +4,13 @@ Real multi-session work as a memory benchmark: a project's transcripts under `~/
 
 ```
 uv run python -m memtech.dmm.claude_sessions stats --project=<slug>   # size and cost, free
-uv run datasets build claude:<slug>                                    # dataset + review sheet
+uv run datasets build claude:<slug>[@<version>]                        # dataset + review sheet
 uv run datasets sample claude:<slug> -n 5 [--type knowledge_update]
 ```
 
 `uv run datasets` lists every benchmark on disk, BEAM, LoCoMo and LongMemEval included, and `stats` and `sample` work on any of them.
+
+The writer is the local `claude -p` with sonnet at high effort, four calls at a time, on your Claude subscription. Each call is a bare model call: no tools, settings, hooks, CLAUDE.md or saved session. `--openrouter openai/gpt-4.1-mini` writes through OpenRouter instead, with the key from `.env`. A `@<version>` suffix keeps several builds of one project side by side; it loads as `claude:<slug>@<version>`.
 
 ## What a turn is
 
@@ -16,7 +18,7 @@ One typed user prompt and the assistant text that followed it, with the prompt's
 
 ## How facts are extracted
 
-Per block of 10 turns, one call to the writer model (gpt-4.1-mini by default) with the turns numbered `[1]..[10]`, asking for JSON lines `{type, attribute, value, turns}` where `type` is one of decision, preference, rule, value, event, plan, update and `turns` lists the bracketed numbers the fact comes from. The numbers are mapped back to turn ids; a fact without a source is discarded. This is a plain model call, not an agent: no tools, no retries beyond rate limits, temperature 0.
+Per block of 10 turns, one call to the writer with the turns numbered `[1]..[10]`, asking for JSON lines `{type, attribute, value, turns}` where `type` is one of decision, preference, rule, value, event, plan, update and `turns` lists the bracketed numbers the fact comes from. The numbers are mapped back to turn ids; a fact without a source is discarded. This is a plain model call, not an agent.
 
 ## How questions are made
 
@@ -34,7 +36,7 @@ Rubric items are the checkable statements BEAM's judge scores, so the same QA ha
 
 ## How questions are verified
 
-Each non-abstention question goes to the model once more with the full text of its cited turns: "is the proposed answer fully supported by the evidence and unambiguous?" → `{supported, reason}`. Only `verified: true` questions are loaded as the benchmark; the reason is kept in the JSON. Abstention questions are marked verified and left to the human, since there is nothing to cite. This is a model check, not an agent-based one (`claude -p` is not involved); it catches wrong sources and over-reaching answers, not subtle misreadings, which is what the review sheet is for.
+Each non-abstention question goes to the model once more with the full text of its cited turns: "is the proposed answer fully supported by the evidence and unambiguous?" → `{supported, reason}`. Only `verified: true` questions are loaded as the benchmark; the reason is kept in the JSON. Abstention questions are marked verified and left to the human, since there is nothing to cite. This is a model check, not an agent: it catches wrong sources and over-reaching answers, not subtle misreadings, which is what the review sheet is for.
 
 ## How to look at it
 

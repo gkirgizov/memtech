@@ -2,27 +2,45 @@
 questions of BEAM's abilities synthesized from the facts with their evidence turns, each question
 verified against its cited turns, and a review sheet for the human who lived the sessions.
 
-    uv run datasets build claude:-Users-gkirgizov-dev-memtech
+    uv run datasets build claude:-Users-gkirgizov-dev-memtech[@<version>]
 
-Output: `data/claude/<slug>.json` (history + facts + questions; local only, never committed) and
-`data/claude/<slug>-review.md`. Load as `data.load("claude:<slug>")`.
+The writer is local `claude -p` (sonnet, high effort); `--openrouter MODEL` uses OpenRouter instead.
+Output: `data/claude/<name>.json` (history + facts + questions; local only, never committed) and
+`data/claude/<name>-review.md`. Load as `data.load("claude:<name>")`.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 import random
 import re
+import tempfile
 from collections import defaultdict
 from pathlib import Path
 
 import httpx
+from dotenv import load_dotenv
+from rich.progress import MofNCompleteColumn, Progress, TimeElapsedColumn
 
 from memtech.dmm import claude_sessions as cs
 
-OUT = Path(__file__).resolve().parents[3] / "data" / "claude"
+ROOT = Path(__file__).resolve().parents[3]
+OUT = ROOT / "data" / "claude"
+EFFORT = "high"
+CONCURRENCY = 4
+KEY_ENV = "OPENROUTER_API"
+SYSTEM = "You turn conversation transcripts into benchmark data. Reply in exactly the format asked."
+CLAUDE_FLAGS = (
+    "--tools", "",
+    "--no-session-persistence",
+    "--setting-sources", "",
+    "--strict-mcp-config",
+    "--disable-slash-commands",
+    "--output-format", "json",
+)  # fmt: skip
 BLOCK = 10
 PER_ABILITY = 6
 ABILITIES = (
@@ -98,8 +116,37 @@ VERIFY_PROMPT = (
 )
 
 
-def _call(http: httpx.AsyncClient, model: str, prompt: str, max_tokens: int = 1200):
-    async def go():
+def claude_writer(model: str):
+    """A plain model call through the local `claude -p`: no tools, settings, hooks or session."""
+    gate = asyncio.Semaphore(CONCURRENCY)
+    cmd = ("claude", "-p", "--model", model, "--effort", EFFORT, "--system-prompt", SYSTEM)
+
+    async def call(prompt: str, max_tokens: int = 0) -> str:
+        for attempt in range(5):
+            async with gate:
+                proc = await asyncio.create_subprocess_exec(
+                    *cmd,
+                    *CLAUDE_FLAGS,
+                    stdin=asyncio.subprocess.PIPE,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE,
+                    cwd=tempfile.gettempdir(),
+                )
+                out, err = await proc.communicate(prompt.encode())
+            try:
+                d = json.loads(out)
+            except json.JSONDecodeError:
+                d = {"is_error": True, "result": err.decode()[-500:]}
+            if not d.get("is_error"):
+                return d["result"]
+            await asyncio.sleep(15 * 2**attempt)
+        raise RuntimeError(f"claude -p failed 5 times: {d.get('result')}")
+
+    return call
+
+
+def openrouter_writer(http: httpx.AsyncClient, model: str):
+    async def call(prompt: str, max_tokens: int = 1200) -> str:
         body = {
             "model": model,
             "temperature": 0,
@@ -114,7 +161,20 @@ def _call(http: httpx.AsyncClient, model: str, prompt: str, max_tokens: int = 12
             resp.raise_for_status()
             return resp.json()["choices"][0]["message"]["content"]
 
-    return go()
+    return call
+
+
+async def _gather(progress: Progress | None, label: str, jobs: list) -> None:
+    if progress is None:
+        await asyncio.gather(*jobs)
+        return
+    task = progress.add_task(label, total=len(jobs))
+
+    async def tick(job) -> None:
+        await job
+        progress.advance(task)
+
+    await asyncio.gather(*(tick(j) for j in jobs))
 
 
 def _json_lines(text: str) -> list[dict]:
@@ -157,7 +217,7 @@ def history(slug: str) -> list[dict]:
     return out
 
 
-async def extract_facts(http, model, sessions: list[dict]) -> list[dict]:
+async def extract_facts(call, sessions: list[dict], progress: Progress | None = None) -> list[dict]:
     facts = []
 
     async def one(sess: dict, start: int) -> None:
@@ -166,7 +226,7 @@ async def extract_facts(http, model, sessions: list[dict]) -> list[dict]:
             f"[{n + 1}] ({t['date']})\nUser: {t['text'][:2500]}\nAssistant: {t['reply'][:1500]}"
             for n, t in enumerate(block)
         )
-        text = await _call(http, model, FACTS_PROMPT.format(turns=listing))
+        text = await call(FACTS_PROMPT.format(turns=listing))
         for f in _json_lines(text):
             turns = []
             for x in f.get("turns") or []:
@@ -187,7 +247,8 @@ async def extract_facts(http, model, sessions: list[dict]) -> list[dict]:
                     }
                 )
 
-    await asyncio.gather(*(one(s, i) for s in sessions for i in range(0, len(s["turns"]), BLOCK)))
+    blocks = [one(s, i) for s in sessions for i in range(0, len(s["turns"]), BLOCK)]
+    await _gather(progress, "facts", blocks)
     facts.sort(key=lambda f: (f["date"], f["turns"][0]))
     return facts
 
@@ -231,7 +292,9 @@ def _pick(facts: list[dict], ability: str, rng: random.Random, n: int) -> list[d
     return [{"fact": f} for f in pool[:n]]
 
 
-async def synthesize(http, model, facts: list[dict], today: str, rng) -> list[dict]:
+async def synthesize(
+    call, facts: list[dict], today: str, rng, progress: Progress | None = None
+) -> list[dict]:
     questions = []
 
     async def one(ability: str, k: int, material: dict) -> None:
@@ -252,7 +315,7 @@ async def synthesize(http, model, facts: list[dict], today: str, rng) -> list[di
             f = material["fact"]
             prompt = QUESTION_PROMPT[ability].format(date=f["date"], fact=f["value"], today=today)
             evidence = [] if ability == "abstention" else f["turns"]
-        obj = _json_obj(await _call(http, model, prompt, 600))
+        obj = _json_obj(await call(prompt, 600))
         if not obj or not obj.get("question"):
             return
         questions.append(
@@ -272,11 +335,13 @@ async def synthesize(http, model, facts: list[dict], today: str, rng) -> list[di
     for ability in ABILITIES:
         for k, material in enumerate(_pick(facts, ability, rng, PER_ABILITY)):
             jobs.append(one(ability, k, material))
-    await asyncio.gather(*jobs)
+    await _gather(progress, "questions", jobs)
     return questions
 
 
-async def verify(http, model, questions: list[dict], turns_by_id: dict[str, dict]) -> None:
+async def verify(
+    call, questions: list[dict], turns_by_id: dict[str, dict], progress: Progress | None = None
+) -> None:
     async def one(q: dict) -> None:
         if q["ability"] == "abstention":
             q["verified"] = True  # checked by the human: nothing to cite
@@ -288,9 +353,7 @@ async def verify(http, model, questions: list[dict], turns_by_id: dict[str, dict
             if i in turns_by_id
         )
         obj = _json_obj(
-            await _call(
-                http,
-                model,
+            await call(
                 VERIFY_PROMPT.format(question=q["question"], answer=q["answer"], evidence=ev),
                 300,
             )
@@ -298,29 +361,49 @@ async def verify(http, model, questions: list[dict], turns_by_id: dict[str, dict
         q["verified"] = bool(obj and obj.get("supported"))
         q["verify_note"] = (obj or {}).get("reason", "")
 
-    await asyncio.gather(*(one(q) for q in questions))
+    await _gather(progress, "verification", [one(q) for q in questions])
 
 
-async def build(slug: str, model: str, key_env: str, seed: int = 0) -> str:
-    sessions = history(slug)
+async def build(name: str, model: str = "sonnet", openrouter: str = "", seed: int = 0) -> str:
+    """`name` is the project slug, optionally with `@<version>` to keep several builds of it."""
+    project = name.split("@")[0]
+    sessions = history(project)
     turns_by_id = {t["id"]: t for s in sessions for t in s["turns"]}
     today = max(t["date"] for t in turns_by_id.values())
-    headers = {"Authorization": f"Bearer {os.environ[key_env]}"}
-    async with httpx.AsyncClient(
-        base_url="https://openrouter.ai/api/v1", headers=headers, timeout=180
-    ) as http:
-        facts = await extract_facts(http, model, sessions)
-        questions = await synthesize(http, model, facts, today, random.Random(seed))
-        await verify(http, model, questions, turns_by_id)
+    async with contextlib.AsyncExitStack() as stack:
+        if openrouter:
+            load_dotenv(ROOT / ".env")
+            http = await stack.enter_async_context(
+                httpx.AsyncClient(
+                    base_url="https://openrouter.ai/api/v1",
+                    headers={"Authorization": f"Bearer {os.environ[KEY_ENV]}"},
+                    timeout=180,
+                )
+            )
+            call, writer = openrouter_writer(http, openrouter), f"openrouter {openrouter}"
+        else:
+            call, writer = claude_writer(model), f"claude -p {model} {EFFORT}"
+        progress = stack.enter_context(
+            Progress(*Progress.get_default_columns(), MofNCompleteColumn(), TimeElapsedColumn())
+        )
+        facts = await extract_facts(call, sessions, progress)
+        questions = await synthesize(call, facts, today, random.Random(seed), progress)
+        await verify(call, questions, turns_by_id, progress)
     OUT.mkdir(parents=True, exist_ok=True)
-    path = OUT / f"{slug}.json"
+    path = OUT / f"{name}.json"
     path.write_text(
         json.dumps(
-            {"project": slug, "sessions": sessions, "facts": facts, "questions": questions},
+            {
+                "project": project,
+                "writer": writer,
+                "sessions": sessions,
+                "facts": facts,
+                "questions": questions,
+            },
             indent=1,
         )
     )
-    review(slug)
+    review(name)
     kept = sum(q.get("verified", False) for q in questions)
     return (
         f"{path}: {len(sessions)} sessions, {len(turns_by_id)} turns, {len(facts)} facts, "
