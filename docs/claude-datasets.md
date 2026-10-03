@@ -53,14 +53,10 @@ The variant `claude:<slug>` loads through `data.load`, so every existing tool wo
 |---|---|---|---|---|---|---|---|
 | memtech (this repo) | gpt-4.1-mini | 2 | 96 | 0.4M | 199 | 30 (27) | $0.05 |
 | ARC-AGI-3-Kaggle-Starter@sonnet, all turns, event ordering, old verifier | claude -p sonnet, high | 14 | 956 | 2.8M | 1,910 | 42 (26) | 10 min |
-| ARC-AGI-3-Kaggle-Starter, typed turns only | claude -p sonnet, high | 11 | 324 | 0.8M | 737 | 32 (29) | 6 min |
+| ARC-AGI-3-Kaggle-Starter, typed turns only | claude -p sonnet, high | 11 | 324 | 0.8M | 737 | 32 (29 by the model, 23 after review) | 6 min |
 
 Across the 22 local projects there are about 1,400 typed turns; most projects are too short to carry questions.
 
 Sonnet writes better questions than gpt-4.1-mini did: they name what they ask about, read like the user asking, and its abstention questions are specific to the project. The gpt-4.1-mini build of ARC passed 35 of 38 through verification, broken ones included, and was deleted. Dropping the harness-produced turns removed the questions about `/context` dumps, hook feedback and compaction summaries, and the verifier's three rejections on the cleaned build are all right (a plan pairing that is not an update, a date off by a day, a stale pair with no earlier value). Reading the 29 verified questions against their turns: information extraction, temporal reasoning and summarization are sound; two of six instruction-following questions apply a one-off or domain-specific instruction to an unrelated request.
 
-What the verifier cannot see is what remains wrong, because it only reads the cited turns:
-- Four of the six update questions ask for the current commit of `dev`, each pairing a different earlier and later turn, so they give four different "current" answers. Only one is the latest, and that one was rejected because its earlier turns name no commit. Facts about one attribute land in different groups when the extractor words the attribute differently, and each group has its own "latest".
-- One of six abstention questions asks for the pod's hourly rate, which the history states.
-
-Both need the verifier to look beyond the cited turns: retrieve the history's turns on the question's topic and check that nothing later supersedes an update's answer, and that nothing answers an abstention question.
+The human pass struck six more, all things the verifier cannot see because it only reads the cited turns: four update questions asking for the current commit of `dev`, which is not a memory question and had four different answers (the extractor words the attribute differently each time, so the facts land in separate groups with their own "latest"); two instruction-following questions applying a one-off or domain-specific instruction to an unrelated request; one abstention question whose answer the history states. The verdicts are in the JSON as `verify_note: "human: …"`.
