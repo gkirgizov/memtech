@@ -169,8 +169,13 @@ INFER = (
 )
 
 
-def themes_path(variant: str, facet: str):
-    name = f"themes-{variant}.jsonl" if facet == "generic" else f"themes-{variant}-{facet}.jsonl"
+def themes_path(variant: str, facet: str, ledger_name: str = "ledger"):
+    tag = "" if ledger_name == "ledger" else f"-{ledger_name}"
+    name = (
+        f"themes-{variant}{tag}.jsonl"
+        if facet == "generic"
+        else f"themes-{variant}{tag}-{facet}.jsonl"
+    )
     return RESULTS / name
 
 
@@ -181,17 +186,18 @@ async def group_titles(
     n: int = 20,
     facet: str = "generic",
     build_half: int | None = None,
+    ledger_name: str = "ledger",
 ) -> dict:
     """`facet` names an a-priori grouping instruction, or "inferred": the grouping is asked for
     with the wording of one half of the conversation's questions (never their answers)."""
     name = f"inferred{build_half}" if facet == "inferred" else facet
-    out = themes_path(variant, name)
+    out = themes_path(variant, name, ledger_name)
     done = {r["conv"]: r for r in load_rows(out)} if out.exists() else {}
     headers = {"Authorization": f"Bearer {os.environ[key_env]}"}
     async with httpx.AsyncClient(
         base_url="https://openrouter.ai/api/v1", headers=headers, timeout=180
     ) as http:
-        for conv, (g, qs) in build.load_all(variant).items():
+        for conv, (g, qs) in build.load_all(variant, ledger_name).items():
             if conv in done:
                 continue
             titles = [g.payload[t].title for t in scored_threads(g)]
