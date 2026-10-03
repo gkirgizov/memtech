@@ -81,6 +81,10 @@ def _items(raw: dict) -> tuple[tuple[Item, ...], tuple[Item, ...]]:
 @cache
 def load(variant: str = "s") -> tuple[Question, ...]:
     """LongMemEval `oracle|s|m`, or BEAM `beam-<tier>[:<n conversations>]`, e.g. `beam-1m:5`."""
+    if variant.startswith("claude:"):
+        from memtech.dmm import claude_dataset
+
+        return claude_dataset.load(variant.split(":", 1)[1])
     if variant.startswith("locomo"):
         from memtech.dmm import locomo
 

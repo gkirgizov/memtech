@@ -37,6 +37,7 @@ class SoftConfig:
     adaptive: float | None = None  # open nodes in score order until this share of the score mass is
     # covered, within the level's budget (a cap that keeps spend predictable); None = budget only
     gate: float = 0.3
+    gate_floor: float | None = None  # after widening, fill when the best score is above this
     widen: float = 2.0
     rules_chars: int = 2000
     rules_tau: float = 0.5
@@ -199,10 +200,19 @@ def _clears_gate(res: walk.Result, cfg: SoftConfig) -> bool:
     return max(pm.values(), default=0.0) >= gm or max(pt.values(), default=0.0) >= gt
 
 
+def _above_floor(res: walk.Result, cfg: SoftConfig) -> bool:
+    if cfg.gate_floor is None:
+        return False
+    pm, pt = _p("message", res.p_message, cfg), _p("thread", res.p_thread, cfg)
+    fm = calib.gate("message", cfg.gate_floor) if cfg.calibrated else cfg.gate_floor
+    ft = calib.gate("thread", cfg.gate_floor) if cfg.calibrated else cfg.gate_floor
+    return max(pm.values(), default=0.0) >= fm or max(pt.values(), default=0.0) >= ft
+
+
 def assemble(g: Graph, q: data.Question, res: walk.Result, cfg: SoftConfig) -> None:
     from memtech.dmm import qa
 
-    if not _clears_gate(res, cfg):
+    if not _clears_gate(res, cfg) and not _above_floor(res, cfg):
         res.empty = True
         return
     ctx = dataclasses.replace(cfg, calibrated=cfg.calibrated and cfg.calibrated_context)

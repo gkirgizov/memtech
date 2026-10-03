@@ -60,6 +60,8 @@ CONFIGS: dict[str, walk.Config | soft.SoftConfig | None] = {
         calibrated=False, thread_scan_cap=150, thread_share=0.5
     ),
     "soft-raw-themes-only": soft.SoftConfig(calibrated=False, thread_scan_cap=0, thread_share=1.0),
+    "soft-raw-floor0.15": soft.SoftConfig(calibrated=False, gate_floor=0.15),
+    "soft-raw-floor0.1": soft.SoftConfig(calibrated=False, gate_floor=0.1),
     "soft-60k-threads0.4": soft.SoftConfig(
         calibrated=False,
         adaptive=None,
@@ -228,15 +230,24 @@ async def compare(
 
 
 async def qa_rows(
-    variant: str, name: str, budget: int, live: bool = False, ledger_name: str = "ledger"
+    variant: str,
+    name: str,
+    budget: int,
+    live: bool = False,
+    ledger_name: str = "ledger",
+    qtypes: Sequence[str] = (),
+    session_gran: str = "stopics",
 ) -> Path:
-    scorer = make_scorer(variant, live, ledger_name)
-    out = RESULTS / "qa" / f"{variant}-graph-{name}--b{budget}.jsonl"
+    scorer = make_scorer(variant, live, ledger_name, session_gran)
+    tag = f"--{'+'.join(sorted(qtypes))}" if qtypes else ""
+    out = RESULTS / "qa" / f"{variant}-graph-{name}{tag}--b{budget}.jsonl"
     assign = data.split(data.load(variant))
     n = 0
     with out.open("w") as fh:
         for g, qs in build.load_all(variant, ledger_name).values():
             for q in qs:
+                if qtypes and q.qtype not in qtypes:
+                    continue
                 try:
                     res = await run_one(g, q, scorer, name, budget)
                 except walk.MissingScores:
@@ -317,6 +328,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     ap.add_argument("--only", nargs="*", default=(), help="conversation keys, e.g. c1 c6")
     ap.add_argument("--by-type", action="store_true", help="group by question type")
     ap.add_argument("--session-gran", default="stopics", help="session item rows: stopics | shead")
+    ap.add_argument("--qtypes", nargs="*", default=(), help="qa: only these question types")
     a = ap.parse_args(argv)
     if a.what == "compare":
         out = compare(
@@ -330,7 +342,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             session_gran=a.session_gran,
         )
     else:
-        out = qa_rows(a.variant, a.config, a.budget, a.live, a.ledger)
+        out = qa_rows(a.variant, a.config, a.budget, a.live, a.ledger, a.qtypes, a.session_gran)
     print(asyncio.run(out))
 
 
