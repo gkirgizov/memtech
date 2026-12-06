@@ -1,0 +1,129 @@
+diff --git a/scripts/client_factory/memtech_client.py b/scripts/client_factory/memtech_client.py
+new file mode 100644
+index 0000000..cc11e44
+--- /dev/null
++++ b/scripts/client_factory/memtech_client.py
+@@ -0,0 +1,36 @@
++"""memtech's flat filter (github.com/gkirgizov/memtech), in-process, one store per user.
++
++Each add() call is one session. search() asks a decision model (TypeSafe's Jev, through OpenRouter)
++whether each stored message holds what the query needs, and returns one block: the best messages
++within 16,000 characters, grouped by session in date order. top_k is not used: the character
++budget decides how much is returned.
++
++Configurable env vars:
++    MEMTECH_REPO        - the memtech checkout to import (required)
++    MEMTECH_STATE_DIR   - root for per-user stores (required)
++    MEMTECH_FORMAT      - lme | beam | locomo: the benchmark's units and date strings (required)
++    OPENROUTER_API      - OpenRouter key for the filter
++"""
++
++import sys
++
++from .base_client import require_env
++
++
++class MemtechClient:
++    def __init__(self):
++        src = f"{require_env('MEMTECH_REPO')}/src"
++        if src not in sys.path:
++            sys.path.insert(0, src)
++        from memtech.dmm.omnimem import FlatMemory
++
++        self._memory = FlatMemory(require_env("MEMTECH_STATE_DIR"), require_env("MEMTECH_FORMAT"))
++
++    def add(self, messages, user_id, *args, session_key=None, **kwargs):
++        self._memory.add(messages, user_id, session_key)
++
++    def search(self, query, user_id, top_k=20, question_date=None, **kwargs):
++        return self._memory.search(query, user_id, question_date)
++
++    def delete(self, user_id):
++        self._memory.delete(user_id)
+diff --git a/scripts/client_factory/registry.py b/scripts/client_factory/registry.py
+index 00b58a6..bf6ee97 100644
+--- a/scripts/client_factory/registry.py
++++ b/scripts/client_factory/registry.py
+@@ -39,6 +39,7 @@ _LIB_CLIENT_REGISTRY = {
+     "threadatlas": ("threadatlas_client", "ThreadAtlasClient"),
+     "cachly":      ("cachly_client",      "CachlyClient"),
+     "cpersona":    ("cpersona_client",    "CpersonaClient"),
++    "memtech":     ("memtech_client",     "MemtechClient"),
+ }
+ 
+ SUPPORTED_LIBS = list(_LIB_CLIENT_REGISTRY.keys())
+diff --git a/scripts/locomo/locomo_ingestion.py b/scripts/locomo/locomo_ingestion.py
+index b9338e0..c058da4 100644
+--- a/scripts/locomo/locomo_ingestion.py
++++ b/scripts/locomo/locomo_ingestion.py
+@@ -215,6 +215,17 @@ def ingest_session(client, session, frame, metadata):
+         client.add(speaker_a_messages, speaker_a_user_id,
+                    session_key=f"{speaker_a_user_id}:{session_key}")
+ 
++    # ── memtech: one store per conversation, photo captions as memtech's loader writes them ──
++    elif frame == "memtech":
++        spoken = [c for c in session if c.get("speaker") in (metadata["speaker_a"], metadata["speaker_b"])]
++        messages = [
++            {**msg, "content": msg["content"] + f" [shares a photo: {chat['blip_caption']}]"}
++            if chat.get("blip_caption") else msg
++            for chat, msg in zip(spoken, speaker_a_messages)
++        ]
++        inject_time(messages, dt, frame)
++        client.add(messages, speaker_a_user_id, session_key=session_key)
++
+     # ── Default: dual-speaker with inject_time ───────────────────────────
+     else:
+         inject_time(speaker_a_messages, dt, frame)
+diff --git a/scripts/locomo/locomo_search.py b/scripts/locomo/locomo_search.py
+index 3faec2a..8db41b5 100644
+--- a/scripts/locomo/locomo_search.py
++++ b/scripts/locomo/locomo_search.py
+@@ -272,6 +272,7 @@ def search_query(client, query, metadata, frame, top_k=20):
+         "threadatlas": generic_text_search,
+         "cachly": shared_conv_search,
+         "cpersona": shared_conv_search,
++        "memtech": shared_conv_search,
+     }
+     search_fn = _search_dispatch.get(frame)
+     if search_fn is None:
+diff --git a/scripts/utils/ingest_helpers.py b/scripts/utils/ingest_helpers.py
+index e4a0da4..8b76cdf 100644
+--- a/scripts/utils/ingest_helpers.py
++++ b/scripts/utils/ingest_helpers.py
+@@ -56,7 +56,7 @@ class AddCallTimer:
+ _CHAT_TIME_LIBS = frozenset({
+     "memos", "everos", "mem0", "cognee", "backboard",
+     "memorylake", "viking", "memmachine", "mem9", "lcmx", "maasv", "threadatlas", "cachly",
+-    "cpersona",
++    "cpersona", "memtech",
+ })
+ 
+ # ── Libs grouped by session-identification kwarg ─────────────────────────────
+diff --git a/scripts/utils/search_helpers.py b/scripts/utils/search_helpers.py
+index 6b1c4d6..5b4f487 100644
+--- a/scripts/utils/search_helpers.py
++++ b/scripts/utils/search_helpers.py
+@@ -65,6 +65,15 @@ def unpack_search_result(result: SearchResult) -> tuple[str, float, str | None,
+ # ── Core search wrappers ─────────────────────────────────────────────────────
+ 
+ 
++def memtech_search(client: Any, query: str, user_id: str, top_k: int, *,
++                   question_date: str | None = None, **_kw: Any) -> tuple[str, float, None, str]:
++    """Like ``generic_text_search``, passing LongMemEval's question date to the backend."""
++    start = time()
++    results = client.search(query, user_id, top_k, question_date=question_date)
++    context, raw_context = format_search_context(results)
++    return context, (time() - start) * 1000, None, raw_context
++
++
+ def generic_text_search(
+     client: Any,
+     query: str,
+@@ -202,6 +211,7 @@ DEFAULT_SEARCH_DISPATCH = {
+     "threadatlas": generic_text_search,
+     "cachly": generic_text_search,
+     "cpersona": generic_text_search,
++    "memtech": memtech_search,
+ }
+ 
+ 

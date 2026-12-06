@@ -2,6 +2,42 @@
 
 Our arms against published systems, per benchmark. Kept current with each result; the narrative is in `JOURNAL.md`. Sources and conditions for every rival row: `docs/rival-systems.md`. Numbers are comparable only within one harness: the answerer, judge and context budget move LongMemEval by 10–40 points (see `docs/rival-systems.md`). Our rows use one harness per benchmark, stated once at the top of each table. Rival rows carry their own conditions; **same harness** marks rows measured under one protocol by a neutral party.
 
+## OmniMemEval: every system under one harness
+
+MemTensor's [OmniMemEval](https://github.com/MemTensor/OmniMemEval) runs each memory through the same data, prompts, answerer (gpt-4.1-mini-2025-04-14) and judge (gpt-4o-mini-2024-07-18). Our flat filter entered as one more backend: `src/memtech/dmm/omnimem.py`, plus `scripts/omnimemeval-memtech.patch` on OmniMemEval `f231d8c`. Context tokens are the answer prompt per question. Rival rows are the harness's reproduced results as of 2026-12-04; several are contributor-run.
+
+| system | LongMemEval-S | context tokens | BEAM-100K | context tokens | LoCoMo | context tokens |
+|---|---|---|---|---|---|---|
+| Maasv | 91.2 | 3,999 | 76.4 | 8,526 | 87.7 | 1,551 |
+| **ours: Jev flat filter, 16k characters** | **90.4** | **3,890** | **71.2** | **3,806** | **91.8** | **4,562** |
+| cachly | 89.6 | 4,564 | 73.0 | 5,189 | 90.7 | 6,673 |
+| CPersona | 89.6 | 4,262 | - | - | 84.0 | 4,441 |
+| MemOS | 89.2 | 4,151 | 66.9 | 1,636 | 88.8 | 5,400 |
+| ThreadAtlas | 87.0 | 4,351 | 73.1 | 5,664 | 88.9 | 6,213 |
+| LCM-X | 87.0 | 5,164 | 71.8 | 11,926 | 78.8 | 1,659 |
+| EverOS | 80.4 | 12,379 | 58.6 | 7,393 | 82.8 | 8,559 |
+| Zep / Graphiti | 79.8 | 117,106 | 68.7 | 8,667 | 63.8 | 1,862 |
+| mem9 | 78.0 | 3,805 | 65.8 | 5,372 | 73.6 | 1,597 |
+| Letta | 77.7 | 49,431 | 69.2 | 82,013 | 77.1 | 14,188 |
+| Hindsight | 72.2 | 29,755 | 70.2 | 24,085 | 82.0 | 24,683 |
+| Supermemory | 66.1 | 6,635 | 66.0 | 6,294 | 73.5 | 15,238 |
+| MemMachine | 63.6 | 2,803 | 64.8 | 5,413 | 73.9 | 2,577 |
+| Viking | 61.1 | 2,291 | 70.8 | 2,023 | 69.3 | 5,964 |
+| Mem0 | 56.0 | 856 | 70.4 | 1,055 | 77.7 | 17,395 |
+| Cognee | 51.8 | 10,305 | 59.3 | 33,065 | 83.5 | 32,532 |
+| Memori | 20.8 | 2,779 | - | - | 41.3 | 8,139 |
+| MemoryLake | - | - | - | - | 72.5 | 5,202 |
+| Backboard.io | - | - | - | - | 22.4 | 1,198 |
+
+- Ours, LongMemEval-S by type: single-session user 100.0, assistant 92.9, preference 93.3; knowledge update 89.7; multi-session 87.2; temporal 87.2. All 500 questions answered and judged. At n = 500 the 95% interval is ±2.6 points, so the top five are not separable.
+- Ours, BEAM-100K by ability: preference following 90.6, instruction following 83.1, information extraction 82.0, abstention 81.3, contradiction 77.2, summarization 69.0, multi-session 67.5, knowledge update 66.9, temporal 60.0, event ordering 34.0. All 400 questions; the 95% interval is ±3.5 points, so second to fifth place are not separable, while Maasv's 76.4 is ahead.
+- Context tokens count only the answer prompt. Our memory also reads 27k (LongMemEval), 17k (BEAM) and 53k (LoCoMo) filter tokens per question, at $0.042 per million; the other systems' write-time extraction and embedding are not counted either.
+- Our filter reads only the user's side of each exchange. That shows in the assistant-fact questions (92.9 against 98–100 for the leaders).
+- The memory returns up to 16,000 characters; the harness's top_k is not used.
+- Filter answers came from the cache of identical requests made in September with the same model (`typesafe/jev-1.13`); 9 of LongMemEval's 854 requests were made live. The search latency in the harness report (37 ms) therefore reflects the cache: live, one search takes about 0.7 s.
+- Run by us on 2026-12-06 through OpenRouter (`openai/gpt-4.1-mini`, which OpenRouter maps to the 2025-04-14 snapshot, and `openai/gpt-4o-mini-2024-07-18`). Not reviewed by MemTensor. Answering and judging cost $0.86 for LongMemEval, $1.00 for BEAM-100K and $3.00 for LoCoMo.
+- Ours, LoCoMo by category: single-hop 95.8, temporal 88.8, multi-hop 87.2, open-domain 79.2. All 1,540 non-adversarial questions; the 95% interval is ±1.4 points, so first place over cachly (90.7) is not separable, while the lead over ThreadAtlas and MemOS (88.9, 88.8) is. The harness de-duplicates a shared store's memories before answering, so the context holds them once.
+
 ## LongMemEval-S (500 questions; ours: 400-question test split, answerer gpt-6-luna, judge gpt-5-mini with the official per-type prompts, 16k-character context)
 
 | system | QA accuracy | turn R@5 | conditions | date |

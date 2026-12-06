@@ -2,6 +2,17 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-12-06 (later) — In a shared harness the flat filter stands with the leaders
+
+**What.** The flat filter entered MemTensor's OmniMemEval as a backend (`src/memtech/dmm/omnimem.py`, harness patch in `scripts/`). The harness's answerer (gpt-4.1-mini) and judge (gpt-4o-mini) ran LongMemEval-S (500 questions), BEAM-100K (400) and LoCoMo (1,540) next to its other systems. Filter requests were rebuilt byte for byte and came from the September cache; answering and judging cost $4.90.
+
+**Conclusions.**
+- LoCoMo 91.8, first of 20 (cachly 90.7). LongMemEval-S 90.4, second of 18 (Maasv 91.2). BEAM-100K 71.2, fifth of 16 (Maasv 76.4). Context tokens 4.6k, 3.9k and 3.8k; on the last two the fewest among the leaders. A memory that does nothing at write time and judges every message at query time stands with systems that extract and index facts.
+- The weak spots are the ones our own harness showed: facts in the assistant's replies (92.9 against 98–100 for the leaders) and event ordering (34).
+- In our own harness, with gpt-6-luna answering, the same filter scored 0.910 on LongMemEval's test split and 0.755 on BEAM-100K. On LoCoMo the same context scored 0.722 under gpt-4o-mini and Jev-Mem's prompts: the harness moves the number by 20 points, more than any memory change we made.
+
+**Next.** BEAM-10M in the same harness: thirteen rivals, scores that separate, and the scale where the flat filter's cost (about 1.5M filter tokens per question) is what the graph exists to cut.
+
 ## 2026-12-06 — Wrap-up
 
 **What.** The decision-model memory track, summarized for readers outside the project in `07-summary.md`. The Claude-project datasets were deleted as too noisy to confirm a repair, with every row built from them; their session text is kept locally. The per-case ARC analyses quote a private project and were removed from the history.
