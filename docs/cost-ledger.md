@@ -25,6 +25,7 @@ Budget ceiling: $1000. Mid-case plan: $425–635.
 | 2026-10-03 | dmm-g6 | Repairs: majority re-judging (0.15), gate-floor QA on BEAM (Prime 0.4) and LoCoMo adversarial + temporal (≈ 0.35); claude_dataset builds on this project (0.1) | OpenRouter + Prime | gpt-4.1-mini, gpt-6-luna, gpt-4o-mini | — | 1.00 | dmm-g6-repairs |
 | 2026-10-03 | dmm-g7 | Repairs 3–5 QA on Prime (dates, lex50, rules2 ≈ 0.55), ARC project: dataset build (0.35), titles writer + flat scan + session items + graph rows (≈ 0.5), QA both arms (0.25) | OpenRouter + Prime | gpt-4.1-mini, typesafe/jev-1.13, gpt-6-luna | — | 1.65 | dmm-g7-arc |
 | 2026-12-06 | dmm-o1 | OmniMemEval: the flat filter as a backend; LongMemEval-S (500) and BEAM-100K (400) answered by gpt-4.1-mini and judged by gpt-4o-mini, LoCoMo ingested and searched; filter calls served from cache (9 live) | OpenRouter | gpt-4.1-mini, gpt-4o-mini-2024-07-18, typesafe/jev-1.13 | — | 1.90 | dmm-o1-omnimemeval |
+| 2026-12-06 | dmm-g9 | Real Claude Code projects: five question sets (gpt-6-luna, checked by gpt-5-mini) and a second ARC set; flat, pieces and graph arms; sufficiency judging; QA twice per arm on ARC | OpenRouter | typesafe/jev-1.13, gpt-6-luna, gpt-5-mini, gpt-4.1-mini, gemini-2.5-flash-lite | — | 3.05 | dmm-g9-claude-real |
 | 2026-12-06 | dmm-g8 | BEAM-10M conversation 1, corrected: the topics item per session, graph rows again, three QA passes ($0.06 of it on Prime) | OpenRouter, Prime | typesafe/jev-1.13, gpt-6-luna, gpt-4.1-mini | — | 0.39 | dmm-g8-beam10m |
 | 2026-12-06 | dmm-g8 | BEAM-10M conversation 1: rules, titles ledger, graph and flat reads for 20 questions, coverage compare; QA on Prime (free allowance) | OpenRouter | typesafe/jev-1.13, google/gemini-2.5-flash-lite | — | 2.53 | dmm-g8-beam10m |
 | 2026-12-06 | dmm-o1 | OmniMemEval LoCoMo: 1,540 questions answered by gpt-4.1-mini and judged by gpt-4o-mini from the saved searches | OpenRouter | gpt-4.1-mini, gpt-4o-mini-2024-07-18 | — | 3.00 | dmm-o1-omnimemeval |
@@ -36,7 +37,7 @@ Budget ceiling: $1000. Mid-case plan: $425–635.
 | 2026-09-26 | dmm-d4 | BEAM: Jev flat 100K (all) and 1M (5 conv), session-head and block scans | OpenRouter | typesafe/jev-1.13 | — | 1.10 | dmm-d4-beam-* |
 | 2026-09-26 | dmm-d1 | Kev-0.8B flat pass + supersession probe, local MLX | Mac (M5 Pro) | — | ~1 | 0.00 | dmm-d1-kev08b-flat-s-turn, dmm-d2-kev08b-supersede |
 
-**Running total: $53.28** (OpenRouter Jev figures are token-count estimates at $0.042/M)
+**Running total: $56.33** (OpenRouter Jev figures are token-count estimates at $0.042/M)
 
 ## Projected $/run (P1 gate — fill from measured tokens/sec before any P3 launch)
 

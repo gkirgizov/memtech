@@ -2,6 +2,20 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-12-06 (late night) — The graph on real coding transcripts
+
+**What.** A benchmark built from five of the user's Claude Code projects: 135 verified questions, written by gpt-6-luna and checked by gpt-5-mini. Recall arms are judged on whether the context holds the answer; the judge must quote the span it relies on. Questions and contexts quote private sessions and stay out of the repository. On the largest project (ARC-AGI: 11 sessions, 335 exchanges, about 0.8M characters) there were two question sets and end-to-end QA, with gpt-6-luna answering and BEAM's judge grading twice. $3.05.
+
+**Conclusions.**
+- The plugin's unit is right: a prompt scored with its whole reply. Pieces of at most 600 characters, the unit the October plan expected to win, held the answer less often on four of five projects, 0.68 against 0.80 on 105 questions, at 1.7× the filter tokens. A standing instruction needs its whole exchange to be recognized as one.
+- The October gap was mostly the item, not the geometry. With the reply scored too, flat's evidence coverage on ARC is 0.64, against 0.29 then.
+- Three constants set on BEAM made the graph lose. Its budgets bought 15 of the 681-token exchanges, where BEAM's messages cost 115. The answer's context dated a multi-day session by its first day. Blocks opened by probability per token, which skips likely blocks when costs differ several-fold. Now budgets scale with message cost, exactly 1 on every benchmarked corpus; contexts date each day; and blocks can open by probability, an option until BEAM is checked.
+- After the fixes the graph matches flat end to end on 57 ARC questions: 0.754 against 0.765, −0.011 [−0.103, +0.079], better on 8 and worse on 8. It reads 52k filter tokens to flat's 228k. Its contexts hold the answer less often (0.667 against 0.778, [−0.244, 0.000]). It gains on abstention and standing instructions, where a leaner context invites fewer confident wrong answers. It loses on single facts deep inside long replies, 0.69 against 0.92 on 12 questions.
+- A history that costs no more to read whole than to walk is now read whole, so the graph behaves as flat on small projects. Four of the five projects, at 36–55k tokens per flat lookup, are below that line.
+- Sonnet's safeguards refused some calls that send Claude Code transcripts, so the question writer moved to OpenRouter. My first judge was biased against the graph twice. Quotes from its JSON-escaped contexts failed the check, and contexts were asked to "not present the old value". Both were fixed before the numbers above.
+
+**Next.** Facts deep inside long replies, the remaining loss. Then BEAM-1M held-out with blocks opened by probability, before that becomes the default. Then the switch in the plugin: flat below a few hundred thousand tokens of history, the graph above, built from the store as sessions end.
+
 ## 2026-12-06 (night) — The graph on one BEAM-10M conversation
 
 **What.** BEAM-10M's first conversation (9,948 user messages, 49M characters, 20 questions) through the BEAM-1M benchmark's pipeline: rules, the titles ledger, the topics item per session, the soft read, and QA by gpt-6-luna under BEAM's judge. The flat filter ran on the same questions, and both arms were answered and judged twice. A 10M session nests ten dated batches of about 90 user messages, the size of a BEAM-1M session, so each batch became a session. $2.92.

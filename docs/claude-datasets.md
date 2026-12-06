@@ -4,13 +4,15 @@ Real multi-session work as a memory benchmark: a project's transcripts under `~/
 
 ```
 uv run python -m memtech.dmm.claude_sessions stats --project=<slug>   # size and cost, free
-uv run datasets build claude:<slug>[@<version>]                        # dataset + review sheet
-uv run datasets sample claude:<slug> -n 5 [--type knowledge_update]
+uv run datasets build claude:<slug>@v2 --openrouter openai/gpt-6-luna --verifier openai/gpt-5-mini
+uv run datasets sample claude:<slug>@v2 -n 5 [--type knowledge_update]
 ```
 
 `uv run datasets` lists every benchmark on disk, BEAM, LoCoMo and LongMemEval included, and `stats` and `sample` work on any of them.
 
-The writer is the local `claude -p` with sonnet at high effort, four calls at a time, on your Claude subscription. Each call is a bare model call: no tools, settings, hooks, CLAUDE.md or saved session. `--openrouter openai/gpt-4.1-mini` writes through OpenRouter instead, with the key from `.env`. A `@<version>` suffix keeps several builds of one project side by side; it loads as `claude:<slug>@<version>`.
+Write through OpenRouter, as above. The default writer, the local `claude -p` with Sonnet, now has some calls refused by Sonnet's safeguards: a block of a Claude Code transcript can read as a request for Claude's internal reasoning. Don't route around that. gpt-6-luna wrote the most concrete facts of the models tried, at $0.0008 per block, and `--verifier` checks its questions with a second model, since a model checking its own questions passes what it got wrong. A build of a 335-turn project costs about $0.05 and takes 20 seconds. A `@<version>` suffix keeps several builds of one project side by side, and `--seed` draws a different set of questions from the same facts.
+
+Project histories include sessions recovered after Claude Code's cleanup deleted their transcripts (`data/claude/sessions/<slug>.*.json`).
 
 ## What a turn is
 
@@ -42,6 +44,21 @@ Each non-abstention question goes to the model once more with its cited turns, s
 - `data/claude/<slug>-review.md`: every question with its answer, rubric and the opening of each evidence turn; set `verified` to false in the JSON for anything wrong.
 - `uv run datasets sample claude:<slug> -n 5 --type …`: random verified questions with full provenance, the cited turns' ids, dates, user text and assistant reply, and the stale turns for updates. `uv run datasets stats claude:<slug>` gives the size and the questions per ability.
 - `data/claude/<slug>.json`: sessions with turns, the facts (each with its source turns), the questions.
+
+## Measuring recall on it
+
+`memtech.dmm.claude_bench` puts recall arms side by side on one dataset. Each arm builds a context per question. A judge (gpt-4.1-mini) marks each rubric item the context supports and must quote the supporting span; a quote not found in the context does not count. A fact therefore counts wherever the history restates it, not only in the turn the question cites.
+
+```
+uv run python -m memtech.dmm.claude_bench contexts claude:<slug>@v2 --arm exchange   # the plugin's own recall
+uv run python -m memtech.dmm.claude_bench contexts claude:<slug>@v2 --arm segment    # pieces of ≤600 characters
+uv run python -m memtech.dmm.claude_bench adopt claude:<slug>@v2 --arm graph --rows <graph QA rows>
+uv run python -m memtech.dmm.claude_bench judge claude:<slug>@v2 --arm exchange
+uv run python -m memtech.dmm.claude_bench report claude:<slug>@v2 --arms exchange graph
+uv run python -m memtech.dmm.claude_bench qa claude:<slug>@v2 --arm exchange         # rows for the QA harness
+```
+
+A dataset also loads as `claude:<slug>@v2+exchange` (each turn scored with its reply, as the plugin scores it) or `+segment` (pieces). The memory graph then scores the same items the flat arm scores. Run the QA harness on these rows with `--env.taskset.split all`.
 
 ## Running the memory on it
 

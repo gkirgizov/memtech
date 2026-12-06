@@ -65,7 +65,7 @@ We tested deciding early too: a model that predicts at storage time what will be
 
 Deciding late does not have to mean reading everything. Because every message is kept as written, an index can be built over the messages at any time, and rebuilt or thrown away without losing anything. Our prototype, the memory graph, groups messages by session and topic so a lookup can skip most of the history. Relevance is still judged only when the question comes.
 
-On a ten-million-token conversation it answered as well as reading everything, in 2 seconds instead of 18 and at a twentieth of the cost. It is not in the plugin yet: that was one conversation and 20 questions, and on a real coding project it did worse than reading everything.
+On a ten-million-token conversation it answered as well as reading everything, in 2 seconds instead of 18 and at a twentieth of the cost. On a real coding project of 335 exchanges it also answers as well as reading everything, from a quarter of the tokens. It is not in the plugin yet: that is one project and 57 questions, and it still misses facts buried deep in long replies.
 
 ## Go deeper
 

@@ -106,3 +106,16 @@ What this plan does not do: tune the gate, the shares or the scan budget on ARC.
 ## Record
 
 Spend for this analysis: $0 (offline, cached scores; the analysts were Claude sessions, not API spend). The run is registry row `dmm-g7-arc`. The ARC dataset and every row built from it were deleted on 2026-12-06: the build was too noisy to confirm a repair (see above), so the numbers here cannot be reproduced from this repository. The procedure the analysts followed is the `loss-analysis` skill (`.claude/skills/loss-analysis/SKILL.md`).
+
+## What ran on 2026-12-06
+
+A new benchmark: five projects, questions written by gpt-6-luna and checked by gpt-5-mini, and a judge that must quote the context it relies on. Details are in `JOURNAL.md` (2026-12-06, late night) and `docs/leaderboard.md` (real Claude Code projects). Against this plan:
+
+- Lines 1–2, measurement: replaced by the quote-checked sufficiency judge. It counts every restatement of a fact.
+- Line 7, replies in the item: the largest effect. Flat's evidence coverage on ARC went from 0.29 to 0.64, and the plugin already scores this way.
+- Line 3, segment atoms: rejected. Pieces of at most 600 characters held the answer less often than whole exchanges on four of five projects (0.68 against 0.80, 105 questions), at 1.7× the tokens.
+- Lines 4–5, opening cost and admission: done as budgets that scale with message cost, and blocks opened by probability rather than per token.
+- Not in the plan: the answer's context dated a multi-day session by its first day.
+
+The graph now matches flat end to end on ARC (57 questions, −0.011 [−0.103, +0.079]) at 0.23× the filter tokens. Lines 6 and 8–10 (thread segments, writer recall, sufficiency check, refit) did not run.
+

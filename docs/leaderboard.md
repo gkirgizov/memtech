@@ -125,6 +125,20 @@ Read cost of our flat filter: 27k tokens, $0.0011, 0.7 s per query.
 - The ledger has 342 threads with 15,204 facts. Building the graph for the conversation cost $1.19: $0.37 of filter and $0.75 of writer for the ledger, $0.07 for the rules. The estimator said $0.34, because without an earlier ledger it prices every block against an empty store.
 - Rival numbers at 10M come from other answerers and harnesses and are not comparable with these: OmniMemEval (gpt-4.1-mini answering) has 13 systems from 43.3 to 65.1 (Maasv 65.1, LCM-X 63.3, Hindsight 59.8); vendors: Hindsight 0.641, Mem0 0.486, Honcho 0.406; BEAM paper: LIGHT 0.266, RAG 0.249.
 
+## Real Claude Code projects (ours only: five of the user's projects, questions written by gpt-6-luna and checked by gpt-5-mini; private, so not reproducible from this repository)
+
+Context sufficiency: the share of what a correct answer needs that the 16k context holds, judged by gpt-4.1-mini with a verbatim quote. Abstention questions are left out.
+
+| project | exchanges | flat filter, whole exchanges (the plugin) | flat filter, pieces ≤600 chars | memory graph | flat tokens per lookup |
+|---|---|---|---|---|---|
+| ARC-AGI, two question sets | 335 | 0.778 (45 q) | 0.545 (22 q, first set) | 0.667 at 52k tokens | 228k |
+| memtech | 77 | 0.682 (22 q) | 0.727 | flat: reading it whole costs less than the walk's 69k | 55k |
+| three more projects | 59–75 | 0.885 (61 q) | 0.705 | flat, by the same rule (walk 62–66k) | 36–47k |
+
+Over the five projects' first question sets, whole exchanges hold the answer in 0.800 of cases and pieces in 0.676 (105 questions). A history is read whole when that costs no more than the walk's budget, about 65k tokens or 95 exchanges with these items.
+
+End to end on ARC (57 questions, gpt-6-luna answering, BEAM's gpt-4.1-mini judge, two passes each): flat 0.765, graph 0.754, −0.011 [−0.103, +0.079], at 0.23× the filter tokens. The graph runs `soft-raw-blocks-by-p`, with budgets scaled by message cost. October's run on an earlier, noisier ARC build: graph 0.548 against flat 0.688.
+
 ## LoCoMo (10 conversations, 1,986 questions; ours: answerer and judge gpt-4o-mini at temperature 0, Jev-Mem's prompts and scoring code, 16k-character context)
 
 Jev-Mem's protocol passes the gold question category to the answer prompt and scores adversarial questions by string match ("not found" gets full credit), so its adversarial number measures the prompt, not the memory. We report it both ways.
@@ -162,3 +176,4 @@ Jev-Mem's protocol passes the gold question category to the answer prompt and sc
 | 10-01 | adaptive thread share + widen before abstaining; store-enforced attachment (c1/c6/c13) | | | held-out single-fact coverage 0.647 vs flat 0.584; thread growth slope 1.2 → 0.6 | 36k (0.34×) without threads, 54k (0.52×) with |
 | 10-03 | memory graph benchmark: soft path, titles ledger, topics session item, all threads under a cap | | | BEAM-1M held-out 0.693 vs flat 0.684 (300 q paired); LoCoMo 0.684 vs 0.668 (1,986 q) | 38k billed (0.3×), 1.7 s |
 | 12-06 | the same graph on BEAM-10M, conversation 1 (batches as sessions) | | | 0.717 / 0.626 vs flat 0.655 / 0.661 (20 q, two passes; averaged +0.014 [−0.175, +0.195]) | about 81k (0.04×), about 2 s vs 18 s |
+| 12-06 | graph on real coding transcripts: budgets scaled by message cost, days dated, blocks opened by P | | | ARC-AGI 57 q: 0.754 vs flat 0.765 (−0.011 [−0.103, +0.079]) | 52k (0.23×) |
