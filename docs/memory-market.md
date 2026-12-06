@@ -134,7 +134,7 @@ The unit: one turn writes one 500-token exchange and makes one retrieval of abou
 | Cognee | 0.0005 | $1/M tokens; retrieval included |
 | Honcho | 0.001 | ingest $2/M; `context()` free |
 | AWS AgentCore | 0.0015 (first month) | event $0.00025 + retrieval $0.0005 + a record at $0.00075 per month, accumulating |
-| **ours (cost, not price)** | **0.0017** | write ≈ $0.0001 + read $0.0016 at 1M tokens of history; the read grows with history (≈ $0.003 projected at 10M) |
+| **ours (cost, not price)** | **0.0017** | write ≈ $0.0001 + read $0.0016 at 1M tokens of history; the read grows with history (≈ $0.003 at 10M, on the one conversation measured) |
 | Supermemory | 0.0025 | memory $5/M tokens; search $5/M queries |
 | Mem0 | 0.004–0.005 | Starter or Pro; the retrieval quota binds first |
 | Mastra Gateway | 0.005 | $10/M memory tokens, plus model markup |

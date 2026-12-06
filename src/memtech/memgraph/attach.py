@@ -310,7 +310,9 @@ async def build(
         await http.aclose()
     usd = cost["jev_tokens"] * USD_JEV + cost["writer_in"] * USD_WRITER[0]
     usd += cost["writer_out"] * USD_WRITER[1]
-    return f"{out if not estimate else 'estimate'}: {cost}, ≈ ${usd:.2f}"
+    blind = [c for c in todo if estimate and not existing.get(c)]
+    note = f"; a lower bound: {', '.join(blind)} priced against an empty store" if blind else ""
+    return f"{out if not estimate else 'estimate'}: {cost}, ≈ ${usd:.2f}{note}"
 
 
 async def diagnose(
