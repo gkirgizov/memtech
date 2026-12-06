@@ -39,6 +39,7 @@ dmm = [
     "numpy",
     "rank-bm25==0.2.2",
     "scikit-learn>=1.5",  # trained reranker over filter features
+    "longmemeval-dmm",  # the QA environment, so uv sync keeps it installed
 ]
 # DMM local neural controls (dense retriever, cross-encoder) on MPS/CUDA.
 dmm-local = [
@@ -59,6 +60,9 @@ train = [
 
 [tool.uv]
 default-groups = ["dev", "dmm"]
+
+[tool.uv.sources]
+longmemeval-dmm = { path = "environments/longmemeval_dmm", editable = true }
 
 [build-system]
 requires = ["hatchling"]

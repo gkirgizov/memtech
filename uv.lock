@@ -1279,6 +1279,17 @@ wheels = [
 ]
 
 [[package]]
+name = "longmemeval-dmm"
+version = "0.1.0"
+source = { editable = "environments/longmemeval_dmm" }
+dependencies = [
+    { name = "verifiers" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "verifiers", specifier = ">=0.3.0" }]
+
+[[package]]
 name = "lxml"
 version = "6.1.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1541,6 +1552,7 @@ dev = [
     { name = "ruff" },
 ]
 dmm = [
+    { name = "longmemeval-dmm" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "python-dotenv" },
@@ -1586,6 +1598,7 @@ dev = [
     { name = "ruff", specifier = ">=0.12" },
 ]
 dmm = [
+    { name = "longmemeval-dmm", editable = "environments/longmemeval_dmm" },
     { name = "numpy" },
     { name = "python-dotenv", specifier = ">=1" },
     { name = "rank-bm25", specifier = "==0.2.2" },
