@@ -4,7 +4,7 @@ default:
     @just --list
 
 sync:
-    uv sync --group dev --group synth
+    uv sync --group dev --group synth --group dmm
 
 lint:
     uv run ruff check .
