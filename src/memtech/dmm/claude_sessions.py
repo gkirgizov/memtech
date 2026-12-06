@@ -62,41 +62,68 @@ def _is_tool_result(content) -> bool:
 def _automated(record: dict, text: str) -> bool:
     """A user turn the harness produced, not the person; old transcripts lack the record flags."""
     return (
-        record.get("turnOrigin") not in (None, "human")
+        record.get("turnOrigin") not in (None, "human", "sdk")
         or bool(record.get("isMeta"))
         or bool(record.get("isCompactSummary"))
         or AUTOMATED.match(text) is not None
     )
 
 
-def load_session(path: Path, automated: bool = False) -> list[Turn]:
-    """Turns in order: each typed user prompt with the assistant text that followed it."""
+def load_session(path: Path, automated: bool = False, last_reply: bool = False) -> list[Turn]:
+    """Turns in order: each typed user prompt with the assistant text that followed it. With
+    `last_reply`, only the last message before each hand-back, which is where an agent reports."""
     turns: list[Turn] = []
     pending: Turn | None = None
+    said: list[str] = []  # assistant text since the assistant last handed back
+
+    def hand_back() -> None:
+        if pending is not None and said:
+            kept = said[-1:] if last_reply else said
+            pending.reply = (pending.reply + "\n" + "\n".join(kept)).strip()[:REPLY_CAP]
+        said.clear()
+
+    def start(text: str, timestamp: str) -> None:
+        nonlocal pending
+        hand_back()
+        if pending is not None:
+            turns.append(pending)
+        pending = Turn(path.stem, len(turns), timestamp, text[:TURN_CAP], "")
+
     for line in path.read_text(errors="replace").splitlines():
         try:
             r = json.loads(line)
         except json.JSONDecodeError:
             continue
-        if r.get("isSidechain") or r.get("type") not in ("user", "assistant"):
+        if r.get("isSidechain"):
             continue
-        m = r.get("message") or {}
-        content = m.get("content")
-        if r["type"] == "user":
-            if _is_tool_result(content):
+        if r.get("type") == "attachment":  # a message queued while the assistant worked
+            a = r.get("attachment") or {}
+            if a.get("type") != "queued_command":
                 continue
-            text = _text(content)
-            if not text or text.startswith(("<local-command", "<command-name>")):
-                continue
-            if not automated and _automated(r, text):
-                continue
-            if pending is not None:
-                turns.append(pending)
-            pending = Turn(path.stem, len(turns), r.get("timestamp", ""), text[:TURN_CAP], "")
-        elif pending is not None:
-            reply = _text(content)
-            if reply:
-                pending.reply = (pending.reply + "\n" + reply).strip()[:REPLY_CAP]
+            text = _text(a.get("prompt"))
+            origin = a.get("origin") if isinstance(a.get("origin"), dict) else {}
+            if text and origin.get("kind") == "human" and (automated or not AUTOMATED.match(text)):
+                start(text, r.get("timestamp", ""))
+            else:
+                hand_back()
+            continue
+        if r.get("type") not in ("user", "assistant"):
+            continue
+        content = (r.get("message") or {}).get("content")
+        if r["type"] == "assistant":
+            if reply := _text(content):
+                said.append(reply)
+            continue
+        if _is_tool_result(content):
+            continue
+        text = _text(content)
+        if not text or text.startswith(("<local-command", "<command-name>")):
+            continue
+        if not automated and _automated(r, text):
+            hand_back()
+            continue
+        start(text, r.get("timestamp", ""))
+    hand_back()
     if pending is not None:
         turns.append(pending)
     return turns
