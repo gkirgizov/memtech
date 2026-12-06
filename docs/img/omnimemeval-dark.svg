@@ -1,121 +1,173 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="384" viewBox="0 0 960 384" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
-<text x="22" y="26" font-size="16" font-weight="600" fill="#e6edf3">Accuracy against memory context, every system in one harness</text>
-<circle cx="28" cy="48" r="5.5" fill="#338ced"/>
-<text x="38" y="52" font-size="12.5" fill="#9198a1">memtech</text>
-<circle cx="116" cy="48" r="4" fill="#6e7681"/>
-<text x="126" y="52" font-size="12.5" fill="#9198a1">other systems, as OmniMemEval reproduced them with the same answerer and judge. Higher and further left is better.</text>
-<text x="62" y="90" font-size="13.5" font-weight="600" fill="#e6edf3">LongMemEval-S</text>
-<text x="62" y="106" font-size="12" fill="#9198a1">memtech 90.4, 2 of 18, 3.9k tokens</text>
-<line x1="62" x2="324" y1="316.0" y2="316.0" stroke="#262c33" stroke-width="1"/>
-<text x="54" y="320.0" font-size="11" text-anchor="end" fill="#9198a1">10</text>
-<line x1="62" x2="324" y1="271.6" y2="271.6" stroke="#262c33" stroke-width="1"/>
-<text x="54" y="275.6" font-size="11" text-anchor="end" fill="#9198a1">30</text>
-<line x1="62" x2="324" y1="227.1" y2="227.1" stroke="#262c33" stroke-width="1"/>
-<text x="54" y="231.1" font-size="11" text-anchor="end" fill="#9198a1">50</text>
-<line x1="62" x2="324" y1="182.7" y2="182.7" stroke="#262c33" stroke-width="1"/>
-<text x="54" y="186.7" font-size="11" text-anchor="end" fill="#9198a1">70</text>
-<line x1="62" x2="324" y1="138.2" y2="138.2" stroke="#262c33" stroke-width="1"/>
-<text x="54" y="142.2" font-size="11" text-anchor="end" fill="#9198a1">90</text>
-<line x1="62" x2="324" y1="316" y2="316" stroke="#3d444d" stroke-width="1"/>
-<line x1="92.3" x2="92.3" y1="316" y2="320" stroke="#3d444d" stroke-width="1"/>
-<text x="92.3" y="333" font-size="11" text-anchor="middle" fill="#9198a1">1k</text>
-<line x1="193.0" x2="193.0" y1="316" y2="320" stroke="#3d444d" stroke-width="1"/>
-<text x="193.0" y="333" font-size="11" text-anchor="middle" fill="#9198a1">10k</text>
-<line x1="293.7" x2="293.7" y1="316" y2="320" stroke="#3d444d" stroke-width="1"/>
-<text x="293.7" y="333" font-size="11" text-anchor="middle" fill="#9198a1">100k</text>
-<circle cx="85.5" cy="213.8" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="300.6" cy="160.9" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="175.1" cy="191.4" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="128.6" cy="202.5" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="194.3" cy="223.1" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="262.9" cy="165.6" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="240.7" cy="177.8" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="137.0" cy="292.0" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="202.3" cy="159.6" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="137.4" cy="196.9" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="150.7" cy="164.9" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="154.6" cy="140.0" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="164.1" cy="144.9" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="152.9" cy="135.6" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="158.7" cy="139.1" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="156.6" cy="144.9" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="155.7" cy="139.1" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<text x="161.9" y="127.6" font-size="11" fill="#9198a1">Maasv 91.2</text>
-<circle cx="151.7" cy="137.3" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<text x="380" y="90" font-size="13.5" font-weight="600" fill="#e6edf3">BEAM-100K</text>
-<text x="380" y="106" font-size="12" fill="#9198a1">memtech 71.2, 5 of 16, 3.8k tokens</text>
-<line x1="380" x2="642" y1="316.0" y2="316.0" stroke="#262c33" stroke-width="1"/>
-<text x="372" y="320.0" font-size="11" text-anchor="end" fill="#9198a1">50</text>
-<line x1="380" x2="642" y1="249.3" y2="249.3" stroke="#262c33" stroke-width="1"/>
-<text x="372" y="253.3" font-size="11" text-anchor="end" fill="#9198a1">60</text>
-<line x1="380" x2="642" y1="182.7" y2="182.7" stroke="#262c33" stroke-width="1"/>
-<text x="372" y="186.7" font-size="11" text-anchor="end" fill="#9198a1">70</text>
-<line x1="380" x2="642" y1="116.0" y2="116.0" stroke="#262c33" stroke-width="1"/>
-<text x="372" y="120.0" font-size="11" text-anchor="end" fill="#9198a1">80</text>
-<line x1="380" x2="642" y1="316" y2="316" stroke="#3d444d" stroke-width="1"/>
-<line x1="410.3" x2="410.3" y1="316" y2="320" stroke="#3d444d" stroke-width="1"/>
-<text x="410.3" y="333" font-size="11" text-anchor="middle" fill="#9198a1">1k</text>
-<line x1="511.0" x2="511.0" y1="316" y2="320" stroke="#3d444d" stroke-width="1"/>
-<text x="511.0" y="333" font-size="11" text-anchor="middle" fill="#9198a1">10k</text>
-<line x1="611.7" x2="611.7" y1="316" y2="320" stroke="#3d444d" stroke-width="1"/>
-<text x="611.7" y="333" font-size="11" text-anchor="middle" fill="#9198a1">100k</text>
-<circle cx="412.7" cy="179.9" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="504.7" cy="191.3" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="490.8" cy="209.5" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="441.1" cy="177.6" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="563.3" cy="254.0" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="603.0" cy="187.9" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="549.4" cy="181.2" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="497.8" cy="258.4" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="484.2" cy="217.3" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="483.8" cy="211.0" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="431.8" cy="203.5" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="518.7" cy="170.4" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="504.0" cy="140.1" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="482.3" cy="162.4" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="486.1" cy="161.9" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<text x="513.0" y="132.1" font-size="11" fill="#9198a1">Maasv 76.4</text>
-<circle cx="468.8" cy="175.0" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<text x="698" y="90" font-size="13.5" font-weight="600" fill="#e6edf3">LoCoMo</text>
-<text x="698" y="106" font-size="12" fill="#9198a1">memtech 91.8, 1 of 20, 4.6k tokens</text>
-<line x1="698" x2="960" y1="316.0" y2="316.0" stroke="#262c33" stroke-width="1"/>
-<text x="690" y="320.0" font-size="11" text-anchor="end" fill="#9198a1">10</text>
-<line x1="698" x2="960" y1="271.6" y2="271.6" stroke="#262c33" stroke-width="1"/>
-<text x="690" y="275.6" font-size="11" text-anchor="end" fill="#9198a1">30</text>
-<line x1="698" x2="960" y1="227.1" y2="227.1" stroke="#262c33" stroke-width="1"/>
-<text x="690" y="231.1" font-size="11" text-anchor="end" fill="#9198a1">50</text>
-<line x1="698" x2="960" y1="182.7" y2="182.7" stroke="#262c33" stroke-width="1"/>
-<text x="690" y="186.7" font-size="11" text-anchor="end" fill="#9198a1">70</text>
-<line x1="698" x2="960" y1="138.2" y2="138.2" stroke="#262c33" stroke-width="1"/>
-<text x="690" y="142.2" font-size="11" text-anchor="end" fill="#9198a1">90</text>
-<line x1="698" x2="960" y1="316" y2="316" stroke="#3d444d" stroke-width="1"/>
-<line x1="728.3" x2="728.3" y1="316" y2="320" stroke="#3d444d" stroke-width="1"/>
-<text x="728.3" y="333" font-size="11" text-anchor="middle" fill="#9198a1">1k</text>
-<line x1="829.0" x2="829.0" y1="316" y2="320" stroke="#3d444d" stroke-width="1"/>
-<text x="829.0" y="333" font-size="11" text-anchor="middle" fill="#9198a1">10k</text>
-<line x1="929.7" x2="929.7" y1="316" y2="320" stroke="#3d444d" stroke-width="1"/>
-<text x="929.7" y="333" font-size="11" text-anchor="middle" fill="#9198a1">100k</text>
-<circle cx="853.2" cy="165.6" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="755.5" cy="196.4" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="847.4" cy="174.8" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="806.4" cy="184.2" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="880.6" cy="152.7" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="844.3" cy="166.8" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="868.5" cy="156.0" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="820.0" cy="246.4" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="822.2" cy="154.3" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="769.7" cy="174.0" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="748.8" cy="174.6" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="800.4" cy="177.1" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="736.2" cy="288.4" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="802.1" cy="140.8" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="750.4" cy="163.0" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="747.5" cy="143.3" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="811.3" cy="136.6" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="808.2" cy="140.7" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<circle cx="793.5" cy="151.5" r="4" fill="#6e7681" stroke="#0d1117" stroke-width="2"/>
-<text x="820.3" y="128.6" font-size="11" fill="#9198a1">cachly 90.7</text>
-<circle cx="794.7" cy="134.3" r="6" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
-<text x="511.0" y="356" font-size="12" text-anchor="middle" fill="#9198a1">tokens of memory context per question (log scale)</text>
-<text x="22" y="372" font-size="11" fill="#9198a1">Score: LLM judge on LongMemEval-S and LoCoMo, nugget score on BEAM. Rival points: OmniMemEval reproduced results as of 2026-12-04, several contributor-run.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="454" viewBox="0 0 960 454" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+<text x="0" y="24" font-size="17" font-weight="600" fill="#e6edf3">The same test for every memory system</text>
+<text x="0" y="44" font-size="12.5" fill="#9198a1">OmniMemEval gives each one the same questions, the same answering model and the same judge. Score out of 100.</text>
+<text x="0" y="74" font-size="14" font-weight="600" fill="#e6edf3">LoCoMo</text>
+<text x="0" y="91" font-size="11.5" fill="#9198a1">long everyday conversations</text>
+<text x="90" y="116" text-anchor="end" font-size="11" fill="#e6edf3" font-weight="600">memtech</text>
+<path d="M98,107.5h134.6a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-134.6z" fill="#338ced"/>
+<text x="241.6" y="116" font-size="11" fill="#e6edf3" font-weight="600">91.8</text>
+<text x="90" y="132" text-anchor="end" font-size="11" fill="#9198a1">cachly</text>
+<path d="M98,123.5h133.1a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-133.1z" fill="#4a525c"/>
+<text x="240.1" y="132" font-size="11" fill="#9198a1">90.7</text>
+<text x="90" y="148" text-anchor="end" font-size="11" fill="#9198a1">ThreadAtlas</text>
+<path d="M98,139.5h130.3a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-130.3z" fill="#4a525c"/>
+<text x="237.3" y="148" font-size="11" fill="#9198a1">88.9</text>
+<text x="90" y="164" text-anchor="end" font-size="11" fill="#9198a1">MemOS</text>
+<path d="M98,155.5h130.2a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-130.2z" fill="#4a525c"/>
+<text x="237.2" y="164" font-size="11" fill="#9198a1">88.8</text>
+<text x="90" y="180" text-anchor="end" font-size="11" fill="#9198a1">Maasv</text>
+<path d="M98,171.5h128.6a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-128.6z" fill="#4a525c"/>
+<text x="235.6" y="180" font-size="11" fill="#9198a1">87.7</text>
+<text x="90" y="196" text-anchor="end" font-size="11" fill="#9198a1">CPersona</text>
+<path d="M98,187.5h123.0a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-123.0z" fill="#4a525c"/>
+<text x="230.0" y="196" font-size="11" fill="#9198a1">84.0</text>
+<text x="90" y="212" text-anchor="end" font-size="11" fill="#9198a1">Cognee</text>
+<path d="M98,203.5h122.2a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-122.2z" fill="#4a525c"/>
+<text x="229.2" y="212" font-size="11" fill="#9198a1">83.5</text>
+<text x="90" y="228" text-anchor="end" font-size="11" fill="#9198a1">EverOS</text>
+<path d="M98,219.5h121.1a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-121.1z" fill="#4a525c"/>
+<text x="228.1" y="228" font-size="11" fill="#9198a1">82.8</text>
+<text x="90" y="244" text-anchor="end" font-size="11" fill="#9198a1">Hindsight</text>
+<path d="M98,235.5h120.0a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-120.0z" fill="#4a525c"/>
+<text x="227.0" y="244" font-size="11" fill="#9198a1">82.0</text>
+<text x="90" y="260" text-anchor="end" font-size="11" fill="#9198a1">LCM-X</text>
+<path d="M98,251.5h115.2a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-115.2z" fill="#4a525c"/>
+<text x="222.2" y="260" font-size="11" fill="#9198a1">78.8</text>
+<text x="90" y="276" text-anchor="end" font-size="11" fill="#9198a1">Mem0</text>
+<path d="M98,267.5h113.5a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-113.5z" fill="#4a525c"/>
+<text x="220.5" y="276" font-size="11" fill="#9198a1">77.7</text>
+<text x="90" y="292" text-anchor="end" font-size="11" fill="#9198a1">Letta</text>
+<path d="M98,283.5h112.7a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-112.7z" fill="#4a525c"/>
+<text x="219.7" y="292" font-size="11" fill="#9198a1">77.1</text>
+<text x="90" y="308" text-anchor="end" font-size="11" fill="#9198a1">MemMachine</text>
+<path d="M98,299.5h107.8a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-107.8z" fill="#4a525c"/>
+<text x="214.8" y="308" font-size="11" fill="#9198a1">73.9</text>
+<text x="90" y="324" text-anchor="end" font-size="11" fill="#9198a1">mem9</text>
+<path d="M98,315.5h107.5a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-107.5z" fill="#4a525c"/>
+<text x="214.5" y="324" font-size="11" fill="#9198a1">73.6</text>
+<text x="90" y="340" text-anchor="end" font-size="11" fill="#9198a1">Supermemory</text>
+<path d="M98,331.5h107.3a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-107.3z" fill="#4a525c"/>
+<text x="214.3" y="340" font-size="11" fill="#9198a1">73.5</text>
+<text x="90" y="356" text-anchor="end" font-size="11" fill="#9198a1">MemoryLake</text>
+<path d="M98,347.5h105.7a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-105.7z" fill="#4a525c"/>
+<text x="212.7" y="356" font-size="11" fill="#9198a1">72.5</text>
+<text x="90" y="372" text-anchor="end" font-size="11" fill="#9198a1">Viking</text>
+<path d="M98,363.5h101.0a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-101.0z" fill="#4a525c"/>
+<text x="208.0" y="372" font-size="11" fill="#9198a1">69.3</text>
+<text x="90" y="388" text-anchor="end" font-size="11" fill="#9198a1">Zep</text>
+<path d="M98,379.5h92.7a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-92.7z" fill="#4a525c"/>
+<text x="199.7" y="388" font-size="11" fill="#9198a1">63.8</text>
+<text x="90" y="404" text-anchor="end" font-size="11" fill="#9198a1">Memori</text>
+<path d="M98,395.5h59.0a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-59.0z" fill="#4a525c"/>
+<text x="166.0" y="404" font-size="11" fill="#9198a1">41.3</text>
+<text x="90" y="420" text-anchor="end" font-size="11" fill="#9198a1">Backboard.io</text>
+<path d="M98,411.5h30.6a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-30.6z" fill="#4a525c"/>
+<text x="137.6" y="420" font-size="11" fill="#9198a1">22.4</text>
+<text x="328" y="74" font-size="14" font-weight="600" fill="#e6edf3">LongMemEval-S</text>
+<text x="328" y="91" font-size="11.5" fill="#9198a1">facts spread over ~50 chat sessions</text>
+<text x="418" y="116" text-anchor="end" font-size="11" fill="#9198a1">Maasv</text>
+<path d="M426,107.5h133.8a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-133.8z" fill="#4a525c"/>
+<text x="568.8" y="116" font-size="11" fill="#9198a1">91.2</text>
+<text x="418" y="132" text-anchor="end" font-size="11" fill="#e6edf3" font-weight="600">memtech</text>
+<path d="M426,123.5h132.6a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-132.6z" fill="#338ced"/>
+<text x="567.6" y="132" font-size="11" fill="#e6edf3" font-weight="600">90.4</text>
+<text x="418" y="148" text-anchor="end" font-size="11" fill="#9198a1">cachly</text>
+<path d="M426,139.5h131.4a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-131.4z" fill="#4a525c"/>
+<text x="566.4" y="148" font-size="11" fill="#9198a1">89.6</text>
+<text x="418" y="164" text-anchor="end" font-size="11" fill="#9198a1">CPersona</text>
+<path d="M426,155.5h131.4a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-131.4z" fill="#4a525c"/>
+<text x="566.4" y="164" font-size="11" fill="#9198a1">89.6</text>
+<text x="418" y="180" text-anchor="end" font-size="11" fill="#9198a1">MemOS</text>
+<path d="M426,171.5h130.8a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-130.8z" fill="#4a525c"/>
+<text x="565.8" y="180" font-size="11" fill="#9198a1">89.2</text>
+<text x="418" y="196" text-anchor="end" font-size="11" fill="#9198a1">LCM-X</text>
+<path d="M426,187.5h127.5a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-127.5z" fill="#4a525c"/>
+<text x="562.5" y="196" font-size="11" fill="#9198a1">87.0</text>
+<text x="418" y="212" text-anchor="end" font-size="11" fill="#9198a1">ThreadAtlas</text>
+<path d="M426,203.5h127.5a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-127.5z" fill="#4a525c"/>
+<text x="562.5" y="212" font-size="11" fill="#9198a1">87.0</text>
+<text x="418" y="228" text-anchor="end" font-size="11" fill="#9198a1">EverOS</text>
+<path d="M426,219.5h117.6a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-117.6z" fill="#4a525c"/>
+<text x="552.6" y="228" font-size="11" fill="#9198a1">80.4</text>
+<text x="418" y="244" text-anchor="end" font-size="11" fill="#9198a1">Zep</text>
+<path d="M426,235.5h116.7a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-116.7z" fill="#4a525c"/>
+<text x="551.7" y="244" font-size="11" fill="#9198a1">79.8</text>
+<text x="418" y="260" text-anchor="end" font-size="11" fill="#9198a1">mem9</text>
+<path d="M426,251.5h114.0a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-114.0z" fill="#4a525c"/>
+<text x="549.0" y="260" font-size="11" fill="#9198a1">78.0</text>
+<text x="418" y="276" text-anchor="end" font-size="11" fill="#9198a1">Letta</text>
+<path d="M426,267.5h113.5a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-113.5z" fill="#4a525c"/>
+<text x="548.5" y="276" font-size="11" fill="#9198a1">77.7</text>
+<text x="418" y="292" text-anchor="end" font-size="11" fill="#9198a1">Hindsight</text>
+<path d="M426,283.5h105.3a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-105.3z" fill="#4a525c"/>
+<text x="540.3" y="292" font-size="11" fill="#9198a1">72.2</text>
+<text x="418" y="308" text-anchor="end" font-size="11" fill="#9198a1">Supermemory</text>
+<path d="M426,299.5h96.1a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-96.1z" fill="#4a525c"/>
+<text x="531.1" y="308" font-size="11" fill="#9198a1">66.1</text>
+<text x="418" y="324" text-anchor="end" font-size="11" fill="#9198a1">MemMachine</text>
+<path d="M426,315.5h92.4a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-92.4z" fill="#4a525c"/>
+<text x="527.4" y="324" font-size="11" fill="#9198a1">63.6</text>
+<text x="418" y="340" text-anchor="end" font-size="11" fill="#9198a1">Viking</text>
+<path d="M426,331.5h88.6a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-88.6z" fill="#4a525c"/>
+<text x="523.6" y="340" font-size="11" fill="#9198a1">61.1</text>
+<text x="418" y="356" text-anchor="end" font-size="11" fill="#9198a1">Mem0</text>
+<path d="M426,347.5h81.0a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-81.0z" fill="#4a525c"/>
+<text x="516.0" y="356" font-size="11" fill="#9198a1">56.0</text>
+<text x="418" y="372" text-anchor="end" font-size="11" fill="#9198a1">Cognee</text>
+<path d="M426,363.5h74.7a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-74.7z" fill="#4a525c"/>
+<text x="509.7" y="372" font-size="11" fill="#9198a1">51.8</text>
+<text x="418" y="388" text-anchor="end" font-size="11" fill="#9198a1">Memori</text>
+<path d="M426,379.5h28.2a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-28.2z" fill="#4a525c"/>
+<text x="463.2" y="388" font-size="11" fill="#9198a1">20.8</text>
+<text x="656" y="74" font-size="14" font-weight="600" fill="#e6edf3">BEAM-100K</text>
+<text x="656" y="91" font-size="11.5" fill="#9198a1">ten memory skills, 100k-token chats</text>
+<text x="746" y="116" text-anchor="end" font-size="11" fill="#9198a1">Maasv</text>
+<path d="M754,107.5h111.6a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-111.6z" fill="#4a525c"/>
+<text x="874.6" y="116" font-size="11" fill="#9198a1">76.4</text>
+<text x="746" y="132" text-anchor="end" font-size="11" fill="#9198a1">ThreadAtlas</text>
+<path d="M754,123.5h106.7a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-106.7z" fill="#4a525c"/>
+<text x="869.7" y="132" font-size="11" fill="#9198a1">73.1</text>
+<text x="746" y="148" text-anchor="end" font-size="11" fill="#9198a1">cachly</text>
+<path d="M754,139.5h106.6a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-106.6z" fill="#4a525c"/>
+<text x="869.6" y="148" font-size="11" fill="#9198a1">73.0</text>
+<text x="746" y="164" text-anchor="end" font-size="11" fill="#9198a1">LCM-X</text>
+<path d="M754,155.5h104.8a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-104.8z" fill="#4a525c"/>
+<text x="867.8" y="164" font-size="11" fill="#9198a1">71.8</text>
+<text x="746" y="180" text-anchor="end" font-size="11" fill="#e6edf3" font-weight="600">memtech</text>
+<path d="M754,171.5h103.7a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-103.7z" fill="#338ced"/>
+<text x="866.7" y="180" font-size="11" fill="#e6edf3" font-weight="600">71.2</text>
+<text x="746" y="196" text-anchor="end" font-size="11" fill="#9198a1">Viking</text>
+<path d="M754,187.5h103.1a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-103.1z" fill="#4a525c"/>
+<text x="866.1" y="196" font-size="11" fill="#9198a1">70.8</text>
+<text x="746" y="212" text-anchor="end" font-size="11" fill="#9198a1">Mem0</text>
+<path d="M754,203.5h102.6a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-102.6z" fill="#4a525c"/>
+<text x="865.6" y="212" font-size="11" fill="#9198a1">70.4</text>
+<text x="746" y="228" text-anchor="end" font-size="11" fill="#9198a1">Hindsight</text>
+<path d="M754,219.5h102.3a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-102.3z" fill="#4a525c"/>
+<text x="865.3" y="228" font-size="11" fill="#9198a1">70.2</text>
+<text x="746" y="244" text-anchor="end" font-size="11" fill="#9198a1">Letta</text>
+<path d="M754,235.5h100.8a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-100.8z" fill="#4a525c"/>
+<text x="863.8" y="244" font-size="11" fill="#9198a1">69.2</text>
+<text x="746" y="260" text-anchor="end" font-size="11" fill="#9198a1">Zep</text>
+<path d="M754,251.5h100.0a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-100.0z" fill="#4a525c"/>
+<text x="863.0" y="260" font-size="11" fill="#9198a1">68.7</text>
+<text x="746" y="276" text-anchor="end" font-size="11" fill="#9198a1">MemOS</text>
+<path d="M754,267.5h97.3a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-97.3z" fill="#4a525c"/>
+<text x="860.3" y="276" font-size="11" fill="#9198a1">66.9</text>
+<text x="746" y="292" text-anchor="end" font-size="11" fill="#9198a1">Supermemory</text>
+<path d="M754,283.5h96.0a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-96.0z" fill="#4a525c"/>
+<text x="859.0" y="292" font-size="11" fill="#9198a1">66.0</text>
+<text x="746" y="308" text-anchor="end" font-size="11" fill="#9198a1">mem9</text>
+<path d="M754,299.5h95.6a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-95.6z" fill="#4a525c"/>
+<text x="858.6" y="308" font-size="11" fill="#9198a1">65.8</text>
+<text x="746" y="324" text-anchor="end" font-size="11" fill="#9198a1">MemMachine</text>
+<path d="M754,315.5h94.2a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-94.2z" fill="#4a525c"/>
+<text x="857.2" y="324" font-size="11" fill="#9198a1">64.8</text>
+<text x="746" y="340" text-anchor="end" font-size="11" fill="#9198a1">Cognee</text>
+<path d="M754,331.5h86.0a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-86.0z" fill="#4a525c"/>
+<text x="849.0" y="340" font-size="11" fill="#9198a1">59.3</text>
+<text x="746" y="356" text-anchor="end" font-size="11" fill="#9198a1">EverOS</text>
+<path d="M754,347.5h85.0a3,3 0 0 1 3,3v3a3,3 0 0 1 -3,3h-85.0z" fill="#4a525c"/>
+<text x="848.0" y="356" font-size="11" fill="#9198a1">58.6</text>
+<text x="0" y="446" font-size="11" fill="#9198a1">Other systems: OmniMemEval's own reproduced results, 2026-12-04. memtech: our run, 2026-12-06, not reviewed by the bench's authors.</text>
 </svg>

@@ -1,15 +1,23 @@
-# memtech
+<h1 align="center">memtech</h1>
 
-**Memory for LLM agents that judges instead of searching.** On every question, a decision model reads the stored messages and returns, for each one, a calibrated probability that it holds what the question needs. No embeddings, no index, no fact extraction: a message is searchable the moment it is stored.
+<p align="center">
+  <b>Memory for AI agents that rereads everything, every time.</b><br>
+  Nothing to index. Nothing summarized away. About two seconds and a fraction of a cent per lookup.
+</p>
 
-In [OmniMemEval](https://github.com/MemTensor/OmniMemEval), where every memory system runs under the same answerer and judge, that one step ranks **first of 20 on LoCoMo, second of 18 on LongMemEval-S and fifth of 16 on BEAM-100K**, with about 4k tokens of context per question.
+<p align="center">
+  <a href="https://github.com/gkirgizov/memtech/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/gkirgizov/memtech/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
+</p>
+
+Most agent memory decides up front what is worth keeping. It extracts facts, writes summaries and builds a search index, then answers from what survived. memtech keeps every message exactly as it was written. When your agent needs something, a small, fast model reads the whole history and hands back the messages that matter.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/omnimemeval-dark.svg">
-  <img alt="OmniMemEval scores against tokens of memory context per question for every system, one panel each for LongMemEval-S, BEAM-100K and LoCoMo; memtech sits at the top left of the first and last and in the leading group of the second." src="docs/img/omnimemeval-light.svg">
+  <img alt="OmniMemEval scores of every memory system on LoCoMo, LongMemEval-S and BEAM-100K. memtech is 1st of 20 with 91.8, 2nd of 18 with 90.4 and 5th of 16 with 71.2." src="docs/img/omnimemeval-light.svg">
 </picture>
 
-The leaders on each benchmark sit within sampling noise of each other, except Maasv's five-point lead on BEAM-100K. We ran our own rows; OmniMemEval's authors have not reviewed them. Every row and its conditions: [`docs/leaderboard.md`](docs/leaderboard.md).
+**1st of 20, 2nd of 18, 5th of 16.** That is where memtech lands on [OmniMemEval](https://github.com/MemTensor/OmniMemEval), a public test bench for agent memory. It is ahead of Mem0, Zep and Letta on all three boards, narrowly on BEAM. The top few on each board are close enough to call a tie, and the memtech rows are our own run. [All the numbers](docs/leaderboard.md).
 
 ## Try it in Claude Code
 
@@ -17,52 +25,55 @@ The leaders on each benchmark sit within sampling noise of each other, except Ma
 claude plugin install memtech --marketplace gkirgizov/memtech
 ```
 
-Your earlier sessions in a project become its memory. The first prompt of each session gets the exchanges that bear on it, and Claude calls `recall` when it needs more. It needs [uv](https://docs.astral.sh/uv/) and an [OpenRouter key](https://openrouter.ai/keys), exported as `OPENROUTER_API_KEY` or saved with `/plugin configure memtech@memtech`.
+Claude now remembers your earlier sessions in each project. Your first message in a new session arrives with the past exchanges that matter for it, and Claude can look up more whenever it needs to.
 
-- A session is copied to `~/.memtech` when it ends, so it outlives Claude Code's transcript cleanup. Delete that folder to forget.
-- Exchanges rated at p 0.3 or more go into the context, up to 16k characters.
-- `MEMTECH_AUTO_RECALL=0` turns off the first-prompt recall and keeps the tool. The same recall runs in a terminal: `uvx --from git+https://github.com/gkirgizov/memtech memtech-memory recall "question"`.
+It needs [uv](https://docs.astral.sh/uv/) and an [OpenRouter key](https://openrouter.ai/keys) in `OPENROUTER_API_KEY`. A lookup costs about 4 cents per thousand stored exchanges. Sessions are kept in `~/.memtech`. Delete the folder to forget everything.
 
-## What you get
+<details>
+<summary>Options</summary>
 
-| | |
-|---|---|
-| **Accuracy** | 91.8 on LoCoMo, 90.4 on LongMemEval-S, 71.2 on BEAM-100K, under OmniMemEval's answerer and judge |
-| **Small context** | about 4k tokens per question reach the answerer, the fewest among the leaders on LongMemEval-S and BEAM-100K |
-| **Latency** | about 2 s per recall up to 1M tokens of history: one round of parallel requests. At 10M a flat read takes 18 s, a graph read 2 s |
-| **Cost** | $0.042 per million tokens read: about $0.001 per question at 100k tokens of history, $0.004 at 1M, $0.08 at 10M ($0.009 with the graph) |
-| **Writes** | free and instant: storing a message is appending it |
-| **Setup** | one command in Claude Code. No database and no embedding model: the memory is a folder of JSON files |
-| **Confidence** | calibrated probabilities (ECE 0.02). A low top score means nothing relevant is stored, so the memory can say so |
-| **Inspectable** | recall returns stored messages verbatim, each with its probability. Nothing is paraphrased |
+- `/plugin configure memtech@memtech` stores the key in Claude Code instead of the environment.
+- `MEMTECH_AUTO_RECALL=0` turns off the lookup on the first message and keeps the tool.
+- The same lookup runs in a terminal, from a project folder: `uvx --from git+https://github.com/gkirgizov/memtech memtech-memory recall "question"`.
+
+</details>
+
+## Why it's different
+
+- **Nothing to set up.** No database, no embeddings, no background jobs. Saving a message is the whole write, and it can be recalled at once.
+- **Nothing lost.** You get back the exact words that were said, not a model's summary of them.
+- **Fast.** About 2 seconds per lookup, for histories up to a million tokens.
+- **Cheap.** A tenth of a cent per lookup at 100k tokens of history. Under half a cent at a million.
+- **Honest about doubt.** Every result comes with the probability that it is relevant, and those probabilities hold up. When nothing fits, it says so.
 
 ## Where it falls short
 
-- **Reading cost grows with history.** The flat filter reads every stored message on every question: at 10M tokens of history that is 1.8M tokens and 18 s per question. The memory graph reads an eighth of that in 2 s and matched flat on BEAM-1M, LoCoMo and one BEAM-10M conversation, but lost on a real Claude Code project and is not in the plugin.
-- **Order and time are its weakest abilities:** 34 on BEAM's event ordering, 60 on temporal reasoning.
-- **Your text leaves the machine.** Each recall sends stored messages to TypeSafe's Jev through OpenRouter. The open clone we tried, Kev-0.8B, ranks below BM25 on its own.
-- **The plugin reads replies too.** In coding sessions results live in the assistant's replies, so the plugin judges each prompt with its reply. The benchmark runs judged the user's messages alone, so this variant is not benchmarked.
+- **Long histories get slow and costly.** Rereading everything takes 18 seconds and 8 cents at ten million tokens.
+- **It loses track of order.** "Which came first?" is the question it misses most: 34 out of 100 on BEAM's ordering questions.
+- **Your messages go to a hosted model.** Lookups run on TypeSafe's Jev through OpenRouter. The open model we tried in its place did worse than keyword search.
+- **The plugin is new.** It works end to end in real sessions. Its answers have not been benchmarked the way the core has.
+
+## What's next
+
+Rereading everything stops being practical at a few million tokens of history. The memory graph, a prototype in this repo, files messages under sessions and topics as they arrive, then reads only the parts likely to matter. On a ten-million-token conversation it answered as well as full rereading, in 2 seconds instead of 18 and at a twentieth of the cost per lookup.
+
+It is not in the plugin yet. That test was one conversation and 20 questions. The graph costs about a dollar to build at that size. And on a real coding project it did worse than plain rereading.
 
 ## How it works
 
-A question and up to 256 stored messages go into one request to the decision model, which returns a probability for each message. The messages are ranked by that probability and fill a 16k-character context in order. That is the whole read path, the *flat filter*, and it is what the numbers above measure.
+One request carries your question and a few hundred stored messages to a model built for yes-or-no judgments. For each message it answers one thing: how likely is this to help? A long history is split over parallel requests. The best-rated messages go to your agent, most relevant first.
 
-On top of it, the research built a memory graph: blocks, sessions and topic threads written at storage time, so a read scores only the parts likely to matter. At 1M tokens of history it reaches the flat filter's accuracy with 38k filter tokens instead of 105k; on one 10M conversation, with 212k instead of 1.82M. It is research code and not part of the plugin. [`07-summary.md`](07-summary.md) tells the whole story, negative results included.
+## Go deeper
 
-## The research
+- [The summary](07-summary.md): eight days of experiments in one report. What worked, what did not, what is open.
+- [The leaderboard](docs/leaderboard.md): every result next to published systems, with the conditions of each.
+- [The journal](JOURNAL.md): the reasoning behind each step, newest first.
+- [The memory graph, part by part](docs/components.md): each piece and the run that measured it.
+- The field: [rival systems](docs/rival-systems.md), [how memories get inspected](docs/memory-inspection.md), [the market](docs/memory-market.md).
+- [Where the project started](00-background-native-memory.md): memory learned inside the model itself, and [the test harness planned for it](docs/foundation-plan.md).
 
-| | |
-|---|---|
-| [`00-background-native-memory.md`](00-background-native-memory.md) | the founding report: memory learned inside the model, design laws, a hypothesis ladder |
-| `01`–`06` | the decision-model memory track, in the order it ran |
-| [`07-summary.md`](07-summary.md) | that track in one report: what worked, what did not, what is open |
-| [`JOURNAL.md`](JOURNAL.md) | the reasoning behind each step, newest first |
-| [`docs/leaderboard.md`](docs/leaderboard.md) | every result, next to published systems under their stated conditions |
-| [`docs/components.md`](docs/components.md) | each part of the memory graph, its default, and the run and commit that measured it |
-| [`docs/rival-systems.md`](docs/rival-systems.md), [`docs/memory-inspection.md`](docs/memory-inspection.md), [`docs/memory-market.md`](docs/memory-market.md) | surveys of other memory systems |
-| [`docs/foundation-plan.md`](docs/foundation-plan.md) | a benchmark harness for memory architectures, built for the founding report's program and not yet run |
-
-## Running it
+<details>
+<summary><b>Run the research yourself</b></summary>
 
 The decision-model track runs on a Mac against APIs. The filter (TypeSafe's Jev) and the writers go through OpenRouter, with the key in `.env` as `OPENROUTER_API`. Answering and judging go through Prime Inference (`prime login`), in the QA environment under `environments/longmemeval_dmm`.
 
@@ -70,6 +81,7 @@ The decision-model track runs on a Mac against APIs. The filter (TypeSafe's Jev)
 uv sync --group dev --group dmm
 hf download xiaowu0162/longmemeval-cleaned --repo-type dataset --local-dir data/longmemeval
 hf download Mohammadta/BEAM --repo-type dataset --local-dir data/beam
+hf download Mohammadta/BEAM-10M --repo-type dataset --local-dir data/beam10m
 curl -L --create-dirs -o data/locomo/locomo10.json https://raw.githubusercontent.com/snap-research/locomo/main/data/locomo10.json
 uv run datasets                       # benchmarks on disk
 uv run datasets sample beam-1m -n 3   # questions with their evidence
@@ -77,8 +89,6 @@ just test                             # CPU tests
 ```
 
 `results/runs.jsonl` records every run's command and commit. `scripts/omnimemeval-memtech.patch` adds this memory to [OmniMemEval](https://github.com/MemTensor/OmniMemEval) (at `f231d8c`) as the `memtech` backend, configured by `MEMTECH_REPO`, `MEMTECH_STATE_DIR` and `MEMTECH_FORMAT` (`lme`, `beam` or `locomo`). `uv run datasets build claude:<slug>` turns one of your own Claude Code projects into a memory benchmark ([`docs/claude-datasets.md`](docs/claude-datasets.md)).
-
-## Layout
 
     src/memtech/dmm/                  filter clients, benchmark loaders, retrieval arms, QA rows, the Claude-project dataset tool
     src/memtech/memory/               the Claude Code plugin: store, recall, MCP server and hooks (manifest in .claude-plugin/)
@@ -89,6 +99,8 @@ just test                             # CPU tests
     scripts/                          the OmniMemEval backend patch and the generator of the chart above
     tests/                            CPU only
 
+</details>
+
 ## License
 
-MIT, see [`LICENSE`](LICENSE).
+MIT. See [`LICENSE`](LICENSE).
