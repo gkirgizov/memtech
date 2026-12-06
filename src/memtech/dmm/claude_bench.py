@@ -50,12 +50,13 @@ states facts it follows from directly. For a supported statement, copy a short v
 
 
 def short(variant: str) -> str:
-    """claude:-Users-x-dev-proj@v2 -> proj@v2"""
-    return variant.split(":", 1)[1].split("-dev-")[-1]
+    """claude:-Users-x-dev-proj@v2+segment -> proj@v2"""
+    return variant.split(":", 1)[1].partition("+")[0].split("-dev-")[-1]
 
 
 def dataset(variant: str) -> dict:
-    return json.loads((DATASETS / f"{variant.split(':', 1)[1]}.json").read_text())
+    name = variant.split(":", 1)[1].partition("+")[0]  # the items' suffix does not change the set
+    return json.loads((DATASETS / f"{name}.json").read_text())
 
 
 def turns_of(d: dict) -> tuple[list[Turn], dict[int, str]]:
@@ -140,7 +141,24 @@ async def _contexts(variant: str, arm: str) -> Path:
     return out
 
 
+def facts_needed(rubric: list[str]) -> list[str]:
+    """What the context must hold for each rubric item. Items about the answer's conduct are
+    restated as the fact they rest on, and "does not present the old value" is dropped: a context
+    that holds the old value next to the new one serves the question."""
+    out = []
+    for item in rubric:
+        if item.lower().startswith("does not present"):
+            continue
+        out.append(re.sub(r"^the reply applies:\s*", "the user's standing instruction: ", item))
+    return out
+
+
 def _norm(s: str) -> str:
+    """Comparable text: JSON escapes decoded (the graph renders sessions as JSON), quotes, markup
+    and control characters dropped, case and spacing folded."""
+    s = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), s)
+    s = s.replace("\\n", " ").replace("\\t", " ").replace('\\"', '"').replace("\\\\", "\\")
+    s = re.sub(r"[\x00-\x1f]", " ", s)
     return " ".join(re.sub(r"[`*_\"'“”‘’]", "", s).lower().split())
 
 
@@ -171,7 +189,8 @@ async def _judge(variant: str, arm: str) -> Path:
             if r["ability"] == "abstention" or not r["context"]:
                 r["sufficiency"] = None if r["ability"] == "abstention" else 0.0
                 return
-            items = "\n".join(f"{i + 1}. {x}" for i, x in enumerate(r["rubric"]))
+            needed = facts_needed(r["rubric"])
+            items = "\n".join(f"{i + 1}. {x}" for i, x in enumerate(needed))
             prompt = SUFFICIENCY.format(
                 date=r["date"],
                 question=r["question"],
@@ -185,17 +204,27 @@ async def _judge(variant: str, arm: str) -> Path:
                 "response_format": {"type": "json_object"},
                 "messages": [{"role": "user", "content": prompt}],
             }
-            async with gate:
-                resp = await http.post("/chat/completions", json=body)
-            resp.raise_for_status()
-            verdict = json.loads(resp.json()["choices"][0]["message"]["content"])["items"]
+            for attempt in range(6):
+                async with gate:
+                    resp = await http.post("/chat/completions", json=body)
+                if resp.status_code in (429, 500, 502, 503) and attempt < 5:
+                    await asyncio.sleep(2**attempt)
+                    continue
+                resp.raise_for_status()
+                try:
+                    reply = json.loads(resp.json()["choices"][0]["message"]["content"])
+                    verdict = [v for v in reply["items"] if str(v.get("n", "")).isdigit()]
+                    break
+                except (json.JSONDecodeError, KeyError, TypeError):
+                    if attempt == 5:
+                        raise
             ok = {
-                v["n"]
+                int(v["n"])
                 for v in verdict
-                if v.get("supported") and quoted(v.get("quote", ""), r["context"])
+                if v.get("supported") and quoted(str(v.get("quote", "")), r["context"])
             }
             r["judged"] = verdict
-            r["sufficiency"] = len(ok & set(range(1, len(r["rubric"]) + 1))) / len(r["rubric"])
+            r["sufficiency"] = len(ok & set(range(1, len(needed) + 1))) / len(needed)
 
         await asyncio.gather(*(one(r) for r in rows))
     with path.open("w") as fh:
@@ -244,11 +273,29 @@ def qa_rows(variant: str, arm: str) -> Path:
                 "prompt": PROMPT.format(r["context"] or "(none)", r["date"], r["question"]),
                 "context_chars": r["context_chars"],
                 "evidence_turns_in_context": r["evidence_in_context"],
-                "n_evidence": None,
+                "n_evidence": 0,
                 "rubric": r["rubric"],
             }
             fh.write(json.dumps(row) + "\n")
     return out
+
+
+def rescore(variant: str, arm: str) -> Path:
+    """Sufficiency again from the stored verdicts, for a change to the quote check alone."""
+    path = RESULTS / f"{short(variant)}-{arm}.jsonl"
+    rows = [json.loads(line) for line in path.open()]
+    for r in rows:
+        if "judged" in r:
+            needed = facts_needed(r["rubric"])
+            ok = {
+                int(v["n"])
+                for v in r["judged"]
+                if v.get("supported") and quoted(str(v.get("quote", "")), r["context"])
+            }
+            r["sufficiency"] = len(ok & set(range(1, len(needed) + 1))) / len(needed)
+    with path.open("w") as fh:
+        fh.writelines(json.dumps(r) + "\n" for r in rows)
+    return path
 
 
 def report(variants: list[str], arms: list[str]) -> str:
@@ -277,7 +324,7 @@ def main() -> None:
     load_dotenv(ROOT / ".env")
     os.environ.setdefault("OPENROUTER_API_KEY", os.environ.get("OPENROUTER_API", ""))
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("cmd", choices=["contexts", "adopt", "judge", "qa", "report"])
+    ap.add_argument("cmd", choices=["contexts", "adopt", "judge", "rescore", "qa", "report"])
     ap.add_argument("variants", nargs="+")
     ap.add_argument("--arm", default="exchange", help="exchange | segment, or any adopted arm")
     ap.add_argument("--rows", type=Path, help="adopt: the QA rows to take the contexts from")
@@ -290,6 +337,8 @@ def main() -> None:
             print(adopt(v, a.arm, a.rows))
         elif a.cmd == "judge":
             print(asyncio.run(_judge(v, a.arm)))
+        elif a.cmd == "rescore":
+            print(rescore(v, a.arm))
         elif a.cmd == "qa":
             print(qa_rows(v, a.arm))
     if a.cmd == "report":

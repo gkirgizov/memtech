@@ -69,3 +69,18 @@ def test_a_project_loads_as_turns_exchanges_or_pieces(tmp_path, monkeypatch):
     g = build.build("claude:p+exchange", "c1", exchange)
     assert "The assistant replied" in walk.wrap(g, "message", g.of_kind("message")[1])
     data.load.cache_clear()
+
+
+def test_the_context_is_judged_on_facts_not_on_the_answers_conduct():
+    from memtech.dmm.claude_bench import facts_needed
+
+    rubric = ["mentions the cap is $40", "does not present $30 as current"]
+    assert facts_needed(rubric) == ["mentions the cap is $40"]
+    assert facts_needed(["the reply applies: use just"]) == [
+        "the user's standing instruction: use just"
+    ]
+
+
+def test_a_quote_matches_a_context_rendered_as_json():
+    context = json.dumps([{"role": "assistant", "content": "pushed `dev` — at b8dd596.\nDone."}])
+    assert quoted("pushed `dev` — at b8dd596. Done.", context)

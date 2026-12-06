@@ -143,6 +143,12 @@ def build_cmd(
     name: Annotated[str, typer.Argument(help="claude:<slug>[@<version>]")],
     model: Annotated[str, typer.Option(help="for the local claude -p, at high effort")] = "sonnet",
     openrouter: Annotated[str, typer.Option(metavar="MODEL", help="write with OpenRouter")] = "",
+    verifier: Annotated[
+        str, typer.Option(metavar="MODEL", help="check the questions with this OpenRouter model")
+    ] = "",
+    seed: Annotated[
+        int, typer.Option(help="which facts become questions; vary it for a new set")
+    ] = 0,
     automated: Annotated[
         bool,
         typer.Option(
@@ -155,7 +161,11 @@ def build_cmd(
     kind, _, slug = name.partition(":")
     if kind != "claude" or not slug:
         raise SystemExit(f"only claude:<slug> is built here, got {name!r}")
-    print(asyncio.run(claude_dataset.build(slug, model, openrouter, automated)))
+    print(
+        asyncio.run(
+            claude_dataset.build(slug, model, openrouter, automated, seed=seed, verifier=verifier)
+        )
+    )
 
 
 if __name__ == "__main__":

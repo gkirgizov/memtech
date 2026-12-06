@@ -165,7 +165,8 @@ def openrouter_writer(http: httpx.AsyncClient, model: str):
         body = {
             "model": model,
             "temperature": 0,
-            "max_tokens": max_tokens,
+            "max_tokens": max_tokens + 4000,  # a reasoning model spends tokens before it answers
+            "reasoning": {"effort": "low"},  # ignored by models that do not reason
             "messages": [{"role": "user", "content": prompt}],
         }
         for attempt in range(5):
@@ -174,7 +175,7 @@ def openrouter_writer(http: httpx.AsyncClient, model: str):
                 await asyncio.sleep(2**attempt)
                 continue
             resp.raise_for_status()
-            return resp.json()["choices"][0]["message"]["content"]
+            return resp.json()["choices"][0]["message"]["content"] or ""
 
     return call
 
@@ -391,7 +392,12 @@ async def verify(
 
 
 async def build(
-    name: str, model: str = "sonnet", openrouter: str = "", automated: bool = False, seed: int = 0
+    name: str,
+    model: str = "sonnet",
+    openrouter: str = "",
+    automated: bool = False,
+    seed: int = 0,
+    verifier: str = "",
 ) -> str:
     """`name` is the project slug, optionally with `@<version>` to keep several builds of it."""
     project = name.split("@")[0]
@@ -409,6 +415,11 @@ async def build(
                 )
             )
             call, writer = openrouter_writer(http, openrouter), f"openrouter {openrouter}"
+            if verifier:  # a model checking its own questions passes what it got wrong
+                check, writer = (
+                    openrouter_writer(http, verifier),
+                    f"{writer}, verified by {verifier}",
+                )
         else:
             call, writer = claude_writer(model), f"claude -p {model} {EFFORT}"
         progress = stack.enter_context(
@@ -416,7 +427,7 @@ async def build(
         )
         facts = await extract_facts(call, sessions, progress)
         questions = await synthesize(call, facts, today, random.Random(seed), progress)
-        await verify(call, questions, turns_by_id, progress)
+        await verify(check if openrouter and verifier else call, questions, turns_by_id, progress)
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f"{name}.json"
     path.write_text(
