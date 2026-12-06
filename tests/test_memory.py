@@ -1,8 +1,11 @@
 import asyncio
 import io
 import json
+import os
+import stat
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 import pytest
@@ -94,13 +97,41 @@ def test_a_prompt_given_through_the_sdk_counts_as_typed(project):
     assert [t.text for t in store.turns("-repo")] == ["use port 8080"]
 
 
-def test_sessions_are_copied_once_and_outlive_their_transcripts(project):
+def test_sessions_are_copied_again_when_they_grow_and_outlive_their_transcripts(project):
     old = _transcript(project / "s1.jsonl", ("use postgres 16", "noted"))
     _transcript(project / "live.jsonl", ("hello", "hi"))
     assert store.sync(project, live="live") == 1
     assert store.sync(project, live="live") == 0
+    _transcript(old, ("use postgres 16", "noted"), ("add a replica", "added"))
+    assert store.sync(project, live="live") == 1
     old.unlink()
-    assert [(t.text, t.reply) for t in store.turns("-repo")] == [("use postgres 16", "noted")]
+    assert [t.text for t in store.turns("-repo")] == ["use postgres 16", "add a replica"]
+
+
+def test_concurrent_saves_of_one_session_leave_a_whole_copy(project):
+    t = _transcript(project / "s1.jsonl", *[(f"prompt {i}", f"reply {i}") for i in range(2000)])
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda _: store.save(t), range(8)))
+    assert len(store.turns("-repo")) == 2000
+
+
+def test_the_store_is_private(tmp_path):
+    t = _transcript(tmp_path / "projects" / "-repo" / "s1.jsonl", ("the launch plan", "ok"))
+    event = {"hook_event_name": "SessionEnd", "session_id": "s1", "transcript_path": str(t)}
+    run = "import sys; sys.argv[1:] = ['hook']; from memtech.memory import cli; cli.main()"
+    env = {**os.environ, "MEMTECH_HOME": str(tmp_path / "memtech")}
+    subprocess.run(
+        [sys.executable, "-c", run], input=json.dumps(event), text=True, env=env, check=True
+    )
+    copy = tmp_path / "memtech" / "projects" / "-repo" / "s1.json"
+    modes = [stat.S_IMODE(p.stat().st_mode) for p in (tmp_path / "memtech", copy.parent, copy)]
+    assert modes == [0o700, 0o700, 0o600]
+
+
+def test_a_deep_project_is_found_through_its_recorded_root(project):
+    store.remember_root("-a-very-deep-path-3f9a", "/a/very/deep/path")
+    assert store.project_of("/a/very/deep/path") == "-a-very-deep-path-3f9a"
+    assert store.project_of("/elsewhere") == "-elsewhere"
 
 
 def test_recall_keeps_what_clears_the_floor_most_probable_first(project, monkeypatch):
@@ -121,7 +152,7 @@ def test_recall_without_a_key_says_how_to_get_one(monkeypatch):
         asyncio.run(recall.score("q", [Turn("s", 0, "2026-11-02T10:00:00Z", "x", "")]))
 
 
-def test_only_the_first_prompt_of_a_session_recalls(project, monkeypatch, capsys):
+def test_the_first_typed_prompt_of_a_session_recalls_once(project, monkeypatch, capsys):
     _transcript(project / "s1.jsonl", ("the release codename is BLUE-HERON", "noted"))
 
     async def certain(query, turns, transport=None):
@@ -135,9 +166,38 @@ def test_only_the_first_prompt_of_a_session_recalls(project, monkeypatch, capsys
         "prompt": "what is the release codename?",
     }
     assert _hook(monkeypatch, capsys, {**event, "prompt": "/compact"}) is None
+    notice = "<task-notification>build done</task-notification>"
+    assert _hook(monkeypatch, capsys, {**event, "prompt": notice}) is None
     out = _hook(monkeypatch, capsys, event)
     assert "BLUE-HERON" in out["hookSpecificOutput"]["additionalContext"]
     assert _hook(monkeypatch, capsys, event) is None
+
+
+FAILURES = {
+    "no key": recall.NoKey("set OPENROUTER_API_KEY"),
+    "network": httpx.ConnectError("unreachable"),
+    "malformed reply": KeyError("noul"),
+}
+
+
+@pytest.mark.parametrize("failure", [*FAILURES, "slow"])
+def test_a_failed_recall_is_reported_not_raised(project, monkeypatch, capsys, failure):
+    _transcript(project / "s1.jsonl", ("the release codename is BLUE-HERON", "noted"))
+
+    async def broken(query, turns, transport=None):
+        if failure == "slow":
+            await asyncio.sleep(5)
+        raise FAILURES[failure]
+
+    monkeypatch.setattr(recall, "score", broken)
+    monkeypatch.setattr(cli, "HOOK_BUDGET", 0.05)
+    event = {
+        "hook_event_name": "UserPromptSubmit",
+        "session_id": "live",
+        "transcript_path": str(project / "live.jsonl"),
+        "prompt": "what is the release codename?",
+    }
+    assert set(_hook(monkeypatch, capsys, event)) == {"systemMessage"}
 
 
 def test_session_end_stores_the_session(project, monkeypatch, capsys):

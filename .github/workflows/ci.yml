@@ -12,8 +12,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --only-group dev
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync ruff format --check .
 
   test-cpu:
     runs-on: ubicloud-standard-4
@@ -24,3 +24,5 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - run: uv sync --group dev --group synth --group dmm
       - run: uv run pytest -m "not gpu and not network" -q
+      - name: the plugin runs from a plain install
+        run: uvx --from . python -c "import memtech.memory.cli, memtech.memory.recall, mcp.server.fastmcp"

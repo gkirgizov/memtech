@@ -14,7 +14,10 @@ import os
 import sys
 from pathlib import Path
 
+from memtech.dmm.claude_sessions import AUTOMATED
 from memtech.memory import store
+
+HOOK_BUDGET = 25  # seconds for the first-prompt recall; Claude Code kills the hook at 60
 
 
 def _project() -> Path:
@@ -34,7 +37,7 @@ async def _recall(project: str, query: str) -> str:
 def serve() -> None:
     from mcp.server.fastmcp import FastMCP
 
-    project = store.slug(_project())
+    project = store.project_of(_project())
     app = FastMCP("memtech")
 
     @app.tool(name="recall")
@@ -49,6 +52,10 @@ def serve() -> None:
     app.run()
 
 
+def _say(message: str) -> None:
+    print(json.dumps({"systemMessage": f"memtech: {message}"}))
+
+
 def hook() -> None:
     event = json.load(sys.stdin)
     transcript = Path(event["transcript_path"])
@@ -57,8 +64,9 @@ def hook() -> None:
             store.save(transcript)
         return
     prompt = event.get("prompt", "")
-    if prompt.startswith("/") or not store.first_prompt(event["session_id"]):
-        return
+    if AUTOMATED.match(prompt) or not store.first_prompt(event["session_id"]):
+        return  # slash commands and turns Claude started itself keep the session's recall
+    store.remember_root(transcript.parent.name, str(_project()))
     store.sync(transcript.parent, live=event["session_id"])
     turns = store.turns(transcript.parent.name)
     if not turns or os.environ.get("MEMTECH_AUTO_RECALL") == "0":
@@ -69,13 +77,17 @@ def hook() -> None:
     from memtech.memory import recall
 
     try:
-        context, n = recall.render(asyncio.run(recall.score(prompt, turns)))
+        hits = asyncio.run(asyncio.wait_for(recall.score(prompt, turns), HOOK_BUDGET))
     except recall.NoKey as e:
-        print(json.dumps({"systemMessage": f"memtech: {e}"}))
+        _say(str(e))
         return
-    except httpx.HTTPError as e:
-        print(json.dumps({"systemMessage": f"memtech: recall failed: {e}"}))
+    except TimeoutError:
+        _say(f"recall took over {HOOK_BUDGET} s and was skipped; the recall tool works")
         return
+    except (httpx.HTTPError, json.JSONDecodeError, KeyError) as e:
+        _say(f"recall failed ({type(e).__name__}: {e}); the recall tool works")
+        return
+    context, n = recall.render(hits)
     if n:
         out = {"hookEventName": "UserPromptSubmit", "additionalContext": context}
         msg = f"memtech: recalled {n} entries from earlier sessions"
@@ -90,11 +102,12 @@ def main() -> None:
     rec = sub.add_parser("recall", help="recall for a question in the current project")
     rec.add_argument("query")
     args = parser.parse_args()
+    store.private()
     if args.cmd == "serve":
         serve()
     elif args.cmd == "hook":
         hook()
     else:
-        project = store.slug(_project())
+        project = store.project_of(_project())
         store.sync(store.TRANSCRIPTS / project)
         print(asyncio.run(_recall(project, args.query)))

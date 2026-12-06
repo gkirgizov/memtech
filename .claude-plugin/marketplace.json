@@ -1,7 +1,10 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "memtech",
-  "owner": {"name": "Grigorii Kirgizov"},
+  "description": "Memory across Claude Code sessions, recalled by a decision-model filter.",
+  "owner": {
+    "name": "Grigorii Kirgizov"
+  },
   "plugins": [
     {
       "name": "memtech",
