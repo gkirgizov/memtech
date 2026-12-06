@@ -129,3 +129,16 @@ def test_live_scoring_refuses_a_session_item_the_graph_does_not_hold():
     q = data.Question("q1", "", "?", "", "", (), (), ())
     with pytest.raises(RuntimeError, match="--gran stopics"):
         asyncio.run(scorer.score(None, q, "session", [0]))
+
+
+def test_a_history_cheaper_to_read_whole_than_to_walk_is_read_whole():
+    from memtech.memgraph import soft
+
+    g, q = _graph()
+    res = asyncio.run(soft.recall(g, q, Stub(), soft.SoftConfig(calibrated=False)))
+    assert res.flat and set(res.p_message) == set(g.of_kind("message"))
+    assert not res.blocks_opened and not res.p_session
+    walked = asyncio.run(
+        soft.recall(g, q, Stub(), soft.SoftConfig(calibrated=False, scan_budget=10))
+    )
+    assert not walked.flat and len(walked.p_message) < len(g.of_kind("message"))

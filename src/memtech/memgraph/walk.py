@@ -253,6 +253,7 @@ class Result:
     tokens: int = 0
     empty: bool = False
     widened: bool = False
+    flat: bool = False  # the history cost less to read whole than to walk
 
     @property
     def ranked(self) -> list[int]:

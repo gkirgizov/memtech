@@ -74,9 +74,9 @@ def context(
         chosen.append(t)
         used += cost
     order = {sid: n for n, sid in enumerate(dict.fromkeys(t.session_id for t in q.turns))}
-    groups: dict[str, list[data.Item]] = defaultdict(list)
+    groups: dict[tuple, list[data.Item]] = defaultdict(list)
     for t in sorted(chosen, key=lambda t: (order[t.session_id], int(t.id.rsplit("_", 1)[1]))):
-        groups[t.session_id].append(t)
+        groups[(t.session_id, t.date)].append(t)  # a working session spans days; date each one
     blocks = [_session_block(ts[0].date, [shown[t.id] for t in ts]) for ts in groups.values()]
     return "".join(blocks), [t.id for t in chosen]
 

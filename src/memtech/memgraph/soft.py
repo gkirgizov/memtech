@@ -56,6 +56,17 @@ class SoftConfig:
     # evidence left unopened falls below `remaining_eps`
     remaining_eps: float = 0.5
     thread_share: float = 0.5  # most of the context budget threads may take (1.0 = no cap)
+    block_per_cost: bool = True  # open blocks by P per token; False: by P, for uneven block sizes
+
+
+REF_MESSAGE_TOKENS = 197  # the costliest messages the read path was benchmarked on (BEAM-1M)
+
+
+def _unit(g: Graph) -> float:
+    """Block and message budgets buy messages. Where a message costs more than on any benchmarked
+    corpus they grow with it, so the walk opens as many blocks and scores as many messages."""
+    ms = g.of_kind("message")
+    return max(1.0, walk.est_tokens(g, "message", ms) / len(ms) / REF_MESSAGE_TOKENS) if ms else 1.0
 
 
 _FIRST = re.compile(r"\b(first|initial(ly)?|earliest|originally|at first)\b", re.I)
@@ -70,13 +81,14 @@ def _greedy(
     budget: float,
     mass: float | None = None,
     remaining: float | None = None,
+    per_cost: bool = True,
 ) -> list[int]:
     """Open nodes by probability per cost until the budget is spent. `mass`: stop once the opened
     nodes hold that share of the probability mass. `remaining`: stop once the probability mass
     still unopened (calibrated: expected evidence nodes left) falls below it."""
     out, spent, got = [], 0, 0.0
     total = sum(p for _, p, _ in cands) or 1.0
-    for n, prob, c in sorted(cands, key=lambda x: -x[1] / max(1, x[2])):
+    for n, prob, c in sorted(cands, key=lambda x: -x[1] / max(1, x[2]) if per_cost else -x[1]):
         if out and mass is not None and got >= mass * total:
             break
         if out and remaining is not None and total - got < remaining:
@@ -107,6 +119,17 @@ async def recall(g: Graph, q: data.Question, scorer: walk.Scorer, cfg: SoftConfi
     bm = await scorer.lexical(g, q)
     lexical = sorted(bm, key=lambda k: -bm[k])[: cfg.lexical_k]
     scan = cfg.scan_budget
+    unit = _unit(g)
+    walk_cost = sum(
+        v * scan * (unit if k in ("block", "message") else 1) for k, v in cfg.shares.items()
+    )
+    ms = g.of_kind("message")
+    if walk.est_tokens(g, "message", ms) <= walk_cost:
+        res.p_message = await scorer.score(g, q, "message", ms)
+        res.tokens += walk.est_tokens(g, "message", ms)
+        res.flat = True
+        assemble(g, q, res, cfg)
+        return res
 
     async def pass_(scan: float, opened_blocks: set[int]) -> None:
         candidates: set[int] = {block_of[m] for m in lexical}
@@ -179,7 +202,12 @@ async def recall(g: Graph, q: data.Question, scorer: walk.Scorer, cfg: SoftConfi
         if cfg.stop_rule == "remaining":  # the stop needs calibrated probabilities
             pb = calib.apply("block", res.p_block)
         cands = [(b, pb[b], _child_cost(g, "message", b)) for b in pb if b not in opened_blocks]
-        opened = _greedy(cands, cfg.shares["block"] * scan, **_stop(cfg, "block"))
+        opened = _greedy(
+            cands,
+            cfg.shares["block"] * scan * unit,
+            per_cost=cfg.block_per_cost,
+            **_stop(cfg, "block"),
+        )
         if cfg.first_block and _FIRST.search(q.question):
             early = [b for b in pb if pb[b] >= 0.3]
             if early:
@@ -189,7 +217,7 @@ async def recall(g: Graph, q: data.Question, scorer: walk.Scorer, cfg: SoftConfi
         wanted = set(g.children("child", res.blocks_opened)) | set(lexical)
         new = sorted(wanted - set(res.p_message))
         cands = [(m, pb.get(block_of[m], 0.5), walk.est_tokens(g, "message", [m])) for m in new]
-        to_score = _greedy(cands, cfg.shares["message"] * scan) if new else []
+        to_score = _greedy(cands, cfg.shares["message"] * scan * unit) if new else []
         if to_score:
             res.p_message.update(await scorer.score(g, q, "message", to_score))
             res.tokens += walk.est_tokens(g, "message", to_score)
