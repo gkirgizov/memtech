@@ -1,6 +1,6 @@
 # 07 — Decision-model memory: summary
 
-A long-term memory for LLM agents whose retrieval step is a decision model: one call asks whether each of many stored items holds what a question needs, and gets calibrated probabilities back. This report sums up eight days of experiments (2026-09-26 to 10-03, $45 of API spend) on three public benchmarks and one real Claude Code project, negative results included. The details are in reports 01–06, the reasoning in `JOURNAL.md`, and every number with its conditions in `docs/leaderboard.md`.
+A long-term memory for LLM agents whose retrieval step is a decision model: one call asks whether each of many stored items holds what a question needs, and gets calibrated probabilities back. This report sums up eight days of experiments (2026-09-26 to 10-03, $45 of API spend) on three public benchmarks and one real Claude Code project, negative results included, and a run against 17 other systems in a shared harness (2026-12-06). The details are in reports 01–06, the reasoning in `JOURNAL.md`, and every number with its conditions in `docs/leaderboard.md`.
 
 ## The idea
 
@@ -51,14 +51,14 @@ A read at 1M tokens of history takes 38k filter tokens ($0.0016) in 4 requests, 
 
 ## Against published systems
 
-There is no head-to-head result. Published numbers come with their own answerer, judge and context budget, which move LongMemEval by 10–40 points. The one shared harness, OmniMemEval, re-ran 14 systems under one answerer and one judge, and vendor claims fell by 10–38 points. `docs/leaderboard.md` lists the published rows with their conditions, unranked against ours. The cheapest fair comparison is to add this memory as an OmniMemEval backend: the harness runs locally and calls model APIs, about $5 without BEAM-10M.
+In OmniMemEval, MemTensor's shared harness, every system gets the same answerer (gpt-4.1-mini) and judge (gpt-4o-mini), and the flat filter entered as one more backend. It ranks second of 18 on LongMemEval-S (90.4 at 3,890 context tokens per question; Maasv leads with 91.2) and fifth of 16 on BEAM-100K (71.2 at 3,806; Maasv 76.4). The top five on LongMemEval and second to fifth place on BEAM sit within sampling noise of each other, and among them ours sends the answerer the fewest tokens. It does no processing at write time: every stored message is judged at query time. Its weak spots are the ones above, facts the assistant stated (92.9 against 98–100 for the leaders) and event ordering (34). LoCoMo is ingested and searched; its answers are pending. `docs/leaderboard.md` holds the full table and the run's conditions. Outside that harness, published numbers come with their own answerer, judge and context budget, and are not comparable.
 
 ## Open
 
 - Corpus-independent units, confirmed on several real projects: the plan in `06-real-transcript-gap.md`.
 - A real-data benchmark clean enough to confirm a repair: a judge that must quote its support, evidence that counts every restatement of a fact, and facts marked when they live in replies.
 - A utility model for the context. Calibrated probabilities alone let short messages crowd it.
-- Scale: BEAM-10M, projected at 65k filter tokens per question (0.04× a flat scan).
+- Scale: BEAM-10M, projected at 65k filter tokens per question (0.04× a flat scan). OmniMemEval runs it too, for about $20–30.
 - A self-hosted filter, so the memory does not depend on one API.
 - The write path: extraction separate from attachment, hub splitting, structure learned end to end.
 
