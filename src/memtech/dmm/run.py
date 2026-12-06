@@ -14,25 +14,15 @@ import statistics
 import sys
 import time
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
 
 import httpx
 
 from memtech.dmm import baselines, data, metrics
+from memtech.dmm.data import Scored
 
 RESULTS = Path(__file__).resolve().parents[3] / "results" / "dmm"
-
-
-@dataclass
-class Scored:
-    scores: list[float]
-    is_prob: bool = False
-    tokens: int = 0
-    usd: float = 0.0
-    requests: int = 0
-    extra: dict = field(default_factory=dict)
 
 
 Scorer = Callable[[data.Question, Sequence[data.Item]], Awaitable[Scored]]

@@ -1,0 +1,34 @@
+{
+  "name": "memtech",
+  "version": "0.1.0",
+  "description": "Memory across Claude Code sessions in a project. A decision model judges every message you typed in earlier sessions against the request: the first prompt of a session gets what bears on it, and a recall tool serves the rest.",
+  "author": {"name": "Grigorii Kirgizov", "url": "https://github.com/gkirgizov"},
+  "homepage": "https://github.com/gkirgizov/memtech",
+  "repository": "https://github.com/gkirgizov/memtech",
+  "license": "MIT",
+  "keywords": ["memory", "recall", "sessions"],
+  "userConfig": {
+    "openrouter_api_key": {
+      "type": "string",
+      "title": "OpenRouter API key",
+      "description": "Pays for the relevance filter. Leave empty to use OPENROUTER_API_KEY from the environment.",
+      "sensitive": true,
+      "required": false
+    }
+  },
+  "mcpServers": {
+    "memtech": {
+      "command": "uvx",
+      "args": ["--from", "${CLAUDE_PLUGIN_ROOT}", "memtech-memory", "serve"],
+      "env": {"CLAUDE_PLUGIN_OPTION_OPENROUTER_API_KEY": "${user_config.openrouter_api_key}"}
+    }
+  },
+  "hooks": {
+    "UserPromptSubmit": [
+      {"hooks": [{"type": "command", "command": "uvx --from \"${CLAUDE_PLUGIN_ROOT}\" memtech-memory hook", "timeout": 60}]}
+    ],
+    "SessionEnd": [
+      {"hooks": [{"type": "command", "command": "uvx --from \"${CLAUDE_PLUGIN_ROOT}\" memtech-memory hook", "timeout": 30}]}
+    ]
+  }
+}

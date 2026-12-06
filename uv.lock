@@ -1528,11 +1528,10 @@ wheels = [
 name = "memtech"
 version = "0.1.0"
 source = { editable = "." }
+default-groups = ["dev", "dmm"]
 dependencies = [
-    { name = "python-dotenv" },
-    { name = "rich" },
-    { name = "typer" },
-    { name = "verifiers" },
+    { name = "httpx" },
+    { name = "mcp" },
 ]
 
 [package.dev-dependencies]
@@ -1542,11 +1541,14 @@ dev = [
     { name = "ruff" },
 ]
 dmm = [
-    { name = "httpx" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "python-dotenv" },
     { name = "rank-bm25" },
+    { name = "rich" },
     { name = "scikit-learn" },
+    { name = "typer" },
+    { name = "verifiers" },
 ]
 dmm-local = [
     { name = "sentence-transformers" },
@@ -1573,10 +1575,8 @@ train = [
 
 [package.metadata]
 requires-dist = [
-    { name = "python-dotenv", specifier = ">=1" },
-    { name = "rich", specifier = ">=13" },
-    { name = "typer", specifier = ">=0.12" },
-    { name = "verifiers", specifier = ">=0.3.0" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "mcp", specifier = ">=1.2,<2" },
 ]
 
 [package.metadata.requires-dev]
@@ -1586,10 +1586,13 @@ dev = [
     { name = "ruff", specifier = ">=0.12" },
 ]
 dmm = [
-    { name = "httpx", specifier = ">=0.27" },
     { name = "numpy" },
+    { name = "python-dotenv", specifier = ">=1" },
     { name = "rank-bm25", specifier = "==0.2.2" },
+    { name = "rich", specifier = ">=13" },
     { name = "scikit-learn", specifier = ">=1.5" },
+    { name = "typer", specifier = ">=0.12" },
+    { name = "verifiers", specifier = ">=0.3.0" },
 ]
 dmm-local = [
     { name = "sentence-transformers", specifier = ">=5" },

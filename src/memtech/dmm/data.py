@@ -21,6 +21,16 @@ FILES = {
 }
 
 
+@dataclasses.dataclass
+class Scored:
+    scores: list[float]
+    is_prob: bool = False
+    tokens: int = 0
+    usd: float = 0.0
+    requests: int = 0
+    extra: dict = dataclasses.field(default_factory=dict)
+
+
 @dataclasses.dataclass(frozen=True)
 class Item:
     id: str
