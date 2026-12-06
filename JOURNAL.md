@@ -2,6 +2,18 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-12-06 (night) — The graph on one BEAM-10M conversation
+
+**What.** BEAM-10M's first conversation (9,948 user messages, 49M characters, 20 questions) through the BEAM-1M benchmark's pipeline: rules, the titles ledger, the soft read, and QA by gpt-6-luna under BEAM's judge, against the flat filter on the same questions. A 10M session nests ten dated batches of about 90 user messages, the size of a BEAM-1M session, so each batch became a session. $2.53 on OpenRouter.
+
+**Conclusions.**
+- At 10M the graph kept the flat filter's accuracy on this sample, 0.692 against 0.655 (paired +0.037 [−0.166, +0.241], 20 questions), reading an eighth of the tokens (212k against 1.82M) in about 2 s against 18 s.
+- The read costs three times the 65k projected: it scores every thread, and the ledger grew 342 of them. A level above threads remains the lever for 10M and beyond.
+- Building the graph cost $1.19 for the conversation, three times the estimator's figure. Attaching facts to threads takes most of the filter tokens.
+- Only about a third of single-fact evidence reaches a 16k context in either arm. Aggregation evidence arrives almost only as thread facts (0.15 against 0.01).
+
+**Next.** More conversations, for an interval that can separate the arms. A graph backend for OmniMemEval would put it next to the 13 systems it has run at 10M.
+
 ## 2026-12-06 (evening) — The flat filter as a Claude Code plugin
 
 **What.** `src/memtech/memory`: each project's exchanges copied out of Claude Code's transcripts, recall by the flat filter, an MCP `recall` tool, and two hooks (recall on a session's first prompt, copy at its end). One-line install, in the README. Tested in real Claude Code sessions: a fact planted in one session came back in the next through both the hook and the tool.

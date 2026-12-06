@@ -112,3 +112,18 @@ def test_rerank_and_fuse(tmp_path, monkeypatch):
     assert r["read_share"] == 0.5
     f = json.loads(arms.fuse(first, filt).read_text())
     assert f["metrics"]["turn"]["recall_all@1"] == 1.0  # ranks 2 and 1 beat 1 and 3
+
+
+def test_beam_10m_batches_become_sessions_in_plan_order():
+    from memtech.dmm.beam import _sessions
+
+    def msg(i):
+        return {"role": "user", "content": str(i)}
+
+    nested = {
+        "plan-10": [{"turns": [[msg(3)]]}],
+        "plan-2": [{"turns": [[msg(1)]]}, {"turns": [[msg(2)]]}],
+        "plan-3": None,
+    }
+    got = [[m["content"] for m in session] for session in _sessions([[msg(0)], nested])]
+    assert got == [["0"], ["1"], ["2"], ["3"]]

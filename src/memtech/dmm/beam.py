@@ -15,8 +15,9 @@ from pathlib import Path
 
 from memtech.dmm.data import Item, Question
 
-DATA = Path(__file__).resolve().parents[3] / "data" / "beam" / "data"
-TIERS = {"100k": "100K", "500k": "500K", "1m": "1M"}
+ROOT = Path(__file__).resolve().parents[3] / "data"
+DATA = ROOT / "beam" / "data"
+TIERS = {"100k": "100K", "500k": "500K", "1m": "1M", "10m": "10M"}
 _MARK = re.compile(r"\s*->->\s*\d+,\d+\s*$")
 
 
@@ -35,10 +36,39 @@ def _ids(raw) -> tuple[list[int], list[int]]:
     return _flat(v), stale
 
 
+def _sessions(chat: list) -> list[list[dict]]:
+    """Sessions as message lists. A BEAM-10M session nests plan -> batches -> turns; each batch,
+    about 90 user messages under one date like a BEAM-1M session, becomes a session of its own."""
+    out = []
+    for session in chat:
+        if isinstance(session, list):
+            out.append(session)
+            continue
+        for plan in sorted(session, key=lambda k: int(re.sub(r"\D", "", k) or 0)):
+            for batch in session[plan] or []:
+                turns = batch.get("turns") or []
+                out.append([m for t in turns for m in (t if isinstance(t, list) else [t])])
+    return out
+
+
+def _rows(tier: str, conversations: int | None):
+    import pyarrow.parquet as pq
+
+    folder = ROOT / "beam10m" / "data" if tier == "10m" else DATA
+    seen = 0
+    for f in sorted(folder.glob(f"{TIERS[tier]}-*.parquet")):
+        for batch in pq.ParquetFile(f).iter_batches(batch_size=1):
+            for row in batch.to_pylist():
+                if conversations is not None and seen >= conversations:
+                    return
+                seen += 1
+                yield row
+
+
 def _conversation(row: dict):
     """-> list of (session index, user msg, assistant reply or None, date) and id -> user id."""
     exchanges, owner = [], {}
-    for s, session in enumerate(row["chat"]):
+    for s, session in enumerate(_sessions(row["chat"])):
         date = next((m.get("time_anchor") for m in session if m.get("time_anchor")), "")
         for i, m in enumerate(session):
             if m["role"] != "user":
@@ -57,11 +87,8 @@ def _conversation(row: dict):
 
 @cache
 def load(tier: str = "100k", conversations: int | None = None) -> tuple[Question, ...]:
-    import pyarrow.parquet as pq
-
-    rows = pq.read_table(DATA / f"{TIERS[tier]}-00000-of-00001.parquet").to_pylist()
     out = []
-    for row in rows[:conversations]:
+    for row in _rows(tier, conversations):
         conv = str(row["conversation_id"])
         exchanges, owner = _conversation(row)
         last_date = exchanges[-1][3] if exchanges else ""

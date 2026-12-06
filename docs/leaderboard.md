@@ -111,7 +111,17 @@ Read cost of our flat filter: 27k tokens, $0.0011, 0.7 s per query.
 | LIGHT (BEAM paper) | 0.336 | — | | paper | 2025-10 |
 | RAG (BEAM paper) | 0.307 | — | | paper | 2025-10 |
 
-BEAM-10M (not run by us): vendor: Hindsight 0.641, Mem0 0.486, Honcho 0.406; same harness (OmniMemEval): Hindsight 0.598, Viking 0.581, mem9 0.573, MemOS 0.568, Zep 0.561, Cognee 0.560, Mem0 0.433; BEAM paper: LIGHT 0.266, RAG 0.249.
+## BEAM-10M (ours: conversation 1 only, 20 questions; same harness as 1M; each 10M batch of about 90 user messages counts as a session, the size of a BEAM-1M session)
+
+| arm | QA | single-fact evidence in a 16k context | filter tokens per question | read time | date |
+|---|---|---|---|---|---|
+| **ours: memory graph (soft path over the titles ledger)** | **0.692** | 0.345, or 0.417 counting thread facts | 212k (0.12× flat) | about 2 s | 2026-12-06 |
+| ours: Jev flat filter | 0.655 | 0.381 | 1.82M | about 18 s | 2026-12-06 |
+
+- Paired over the 20 questions the graph is +0.037 [−0.166, +0.241]: single-fact 0.661 vs 0.607 (14), aggregation 0.647 vs 0.651 (4), abstention 1.0 in both (2). One conversation, so no conclusion beyond parity.
+- Aggregation questions get their evidence almost only through thread facts: 0.149 of it in context against 0.008 for flat.
+- The ledger has 342 threads with 15,204 facts; a read scores 165 of them, which is most of its 212k tokens. Building the graph for the conversation cost $1.19 (ledger $1.12, rules $0.07).
+- Rival numbers at 10M come from other answerers and harnesses and are not comparable with these: OmniMemEval (gpt-4.1-mini answering) has 13 systems from 43.3 to 65.1 (Maasv 65.1, LCM-X 63.3, Hindsight 59.8); vendors: Hindsight 0.641, Mem0 0.486, Honcho 0.406; BEAM paper: LIGHT 0.266, RAG 0.249.
 
 ## LoCoMo (10 conversations, 1,986 questions; ours: answerer and judge gpt-4o-mini at temperature 0, Jev-Mem's prompts and scoring code, 16k-character context)
 
@@ -149,3 +159,4 @@ Jev-Mem's protocol passes the gold question category to the answer prompt and sc
 | 10-01 | memory graph read path (session screen + BM25 feeders → block walk), offline | | | held-out single-fact coverage 0.636 vs flat 0.584 at 16k | 35k (0.34×); lexical path alone 13k, constant in history size |
 | 10-01 | adaptive thread share + widen before abstaining; store-enforced attachment (c1/c6/c13) | | | held-out single-fact coverage 0.647 vs flat 0.584; thread growth slope 1.2 → 0.6 | 36k (0.34×) without threads, 54k (0.52×) with |
 | 10-03 | memory graph benchmark: soft path, titles ledger, topics session item, all threads under a cap | | | BEAM-1M held-out 0.693 vs flat 0.684 (300 q paired); LoCoMo 0.684 vs 0.668 (1,986 q) | 38k billed (0.3×), 1.7 s |
+| 12-06 | the same graph on BEAM-10M, conversation 1 (batches as sessions) | | | 0.692 vs flat 0.655 (20 q paired, +0.037 [−0.166, +0.241]) | 212k (0.12×), about 2 s vs 18 s |
