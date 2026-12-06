@@ -75,7 +75,7 @@ Status: **kept** (measured, in the default path), **off** (measured, not in the 
 | reranker (trained need) | LR over portable features | — | rerank.py | +0.005 held-out, −0.015 LoCoMo | fb25cce | killed |
 | count regressor | from question words | — | stage-2 | template detector | 1937567 | killed |
 | second pass, diversity rules, adaptive size | — | — | plan v2 | no gain | 6b16d26 | killed |
-| block heads on long turns (ARC) | 150-char head × 10 turns | — | loss analysis `docs/analyses/loss-arc-single.md` | the evidence turn scores 0.63 on its text (rank 1/956) and 0.10 through its block's heads; heads of relay/templated turns are indistinguishable; 3 of 10 ARC losses | 2b9aa0f | broken on real transcripts: atoms must be bounded segments with gist items (`06-real-transcript-gap.md`) |
+| block heads on long turns (ARC) | 150-char head × 10 turns | — | ARC loss analysis (private) | the evidence turn scores 0.63 on its text (rank 1/956) and 0.10 through its block's heads; heads of relay/templated turns are indistinguishable; 3 of 10 ARC losses | 2b9aa0f | broken on real transcripts: atoms must be bounded segments with gist items (`06-real-transcript-gap.md`) |
 | session opening cost (soft path) | cost = the session's block heads; share 0.30 × 30k | P per cost | loss analysis, cached walk replay | a session with 28 blocks (38% of the ARC chars) costs 10.7k > 9k share and never opens, even ranked first; 1 loss + 2 contributing | 2b9aa0f | broken: opening depth must not scale with session size (plan line 4) |
 | admission by P per cost (soft path) | P / child tokens | on | cached walk replay | drops the longest, densest turns (status reports, relays, code); helped twice by luck (stale verbose competitors excluded) | 2b9aa0f | to test against plain P at equal budget on turn and segment atoms (plan line 5) |
 | thread item vs thread render | scorer sees 1,500 chars (head 1/3, tail 2/3); context shows the full render under 0.5 × 16k | — | loss analyses single + aggregation | 6 of 88 ARC threads hold 54% of facts, render 9.7k–41.8k chars: scored on ≤ 9% of their content and never showable; 1 loss | 2b9aa0f | broken: read and show thread segments (plan line 6) |
@@ -93,7 +93,7 @@ Status: **kept** (measured, in the default path), **off** (measured, not in the 
 | extraction/attachment split | writer extracts all facts; store attaches each | — | — | designed | — | open |
 | exchange notes (storage) | notes v2 | off in graph | dmm-d6/d8 | +0.02–0.07 accuracy | 6b16d26 | off |
 | thread splitting / hub cap | — | — | — | not designed; largest thread 212 facts | — | open |
-| titles-only writer on code transcripts (ARC) | v1 prompt | default | gold-fact recall vs the dataset's facts, 40-fact sample (`docs/analyses/loss-arc-aggregation.md`) | 33% of needed facts present, 20% corrupted (dates, dropped numbers), 47% absent incl. every templated status report; sample 55% concrete / 38% boilerplate / 7% wrong | 2b9aa0f | writer judged on fact recall; prompt variants (plan line 8) |
+| titles-only writer on code transcripts (ARC) | v1 prompt | default | gold-fact recall vs the dataset's facts, 40-fact sample (ARC loss analysis, private) | 33% of needed facts present, 20% corrupted (dates, dropped numbers), 47% absent incl. every templated status report; sample 55% concrete / 38% boilerplate / 7% wrong | 2b9aa0f | writer judged on fact recall; prompt variants (plan line 8) |
 
 ## Backend
 

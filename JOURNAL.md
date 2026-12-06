@@ -2,6 +2,12 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-12-06 — Wrap-up
+
+**What.** The decision-model memory track, summarized for readers outside the project in `07-summary.md`. The Claude-project datasets were deleted as too noisy to confirm a repair, with every row built from them; their session text is kept locally. The per-case ARC analyses quote a private project and were removed from the history.
+
+**Next.** The plan in `06-real-transcript-gap.md` stands, starting with the coverage ladder and the measurement repairs, then corpus-independent units. A real-data verdict first needs a cleaner benchmark: a judge that must quote its support, evidence that counts every restatement of a fact, and three or more projects.
+
 ## 2026-10-03 (loss analysis on real data) — The gap is geometry, and the dataset is noisy
 
 **What.** The ARC gap (graph 0.548 vs flat 0.688, n = 35) decomposed per decisive case by three analysts following the new `loss-analysis` skill, each replaying the cached walk to the decision point that dropped the evidence; code claims re-checked; corpus geometry measured against BEAM on the same scorer. Report: `06-real-transcript-gap.md`. Spend $0.

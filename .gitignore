@@ -57,5 +57,7 @@ results/dmm/rules-*.jsonl
 results/dmm/ledger-*.jsonl
 results/dmm/locomo-*.jsonl
 results/dmm/ledger2-*
+results/dmm/ledger2old-*
+results/dmm/rules2-*
 results/dmm/*-graph-*.jsonl
 results/dmm/graph-stats-*.json

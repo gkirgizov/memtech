@@ -47,16 +47,12 @@ Each non-abstention question goes to the model once more with its cited turns, s
 
 The variant `claude:<slug>` loads through `data.load`, so every existing tool works: `memgraph.attach build claude:<slug> --mode titles` writes the ledger, `dmm.run bm25 / filter jev --gran turn|stopics` scores it, `memgraph.evaluate qa --variant claude:<slug> --live` builds graph rows, `dmm.qa build` the flat rows, and the usual eval config judges them.
 
-## First numbers (2026-10-03)
+## Lessons from the first builds
 
-| project | writer | sessions | turns | characters | facts | questions (verified) | build |
-|---|---|---|---|---|---|---|---|
-| memtech (this repo) | gpt-4.1-mini | 2 | 96 | 0.4M | 199 | 30 (27) | $0.05 |
-| ARC-AGI-3-Kaggle-Starter@sonnet, all turns, event ordering, old verifier | claude -p sonnet, high | 14 | 956 | 2.8M | 1,910 | 42 (26) | 10 min |
-| ARC-AGI-3-Kaggle-Starter, typed turns only | claude -p sonnet, high | 11 | 324 | 0.8M | 737 | 32 (29 by the model, 23 after review) | 6 min |
+The first three builds (this repository with a gpt-4.1-mini writer; the largest local project with Sonnet, once with every turn and once with typed turns only) were deleted on 2026-12-06 as too noisy to confirm a repair. What they taught:
 
-Across the 22 local projects there are about 1,400 typed turns; most projects are too short to carry questions.
-
-Sonnet writes better questions than gpt-4.1-mini did: they name what they ask about, read like the user asking, and its abstention questions are specific to the project. The gpt-4.1-mini build of ARC passed 35 of 38 through verification, broken ones included, and was deleted. Dropping the harness-produced turns removed the questions about `/context` dumps, hook feedback and compaction summaries, and the verifier's three rejections on the cleaned build are all right (a plan pairing that is not an update, a date off by a day, a stale pair with no earlier value). Reading the 29 verified questions against their turns: information extraction, temporal reasoning and summarization are sound; two of six instruction-following questions apply a one-off or domain-specific instruction to an unrelated request.
-
-The human pass struck six more, all things the verifier cannot see because it only reads the cited turns: four update questions asking for the current commit of `dev`, which is not a memory question and had four different answers (the extractor words the attribute differently each time, so the facts land in separate groups with their own "latest"); two instruction-following questions applying a one-off or domain-specific instruction to an unrelated request; one abstention question whose answer the history states. The verdicts are in the JSON as `verify_note: "human: …"`.
+- Sonnet writes better questions than gpt-4.1-mini. They name what they ask about and read like the user asking; gpt-4.1-mini let broken questions through verification.
+- Turns nobody typed (hook feedback, task notifications, teammate relays, compaction summaries) produce noise facts and wrong dates. They are dropped by default now.
+- The verifier reads only the cited turns, so it misses what a human pass catches: one attribute worded differently across facts, which gives one update question several "current" answers; a one-off instruction applied to an unrelated request; an abstention question whose answer the history states elsewhere.
+- A working transcript restates its facts many times. A hit on the cited turn understates recall, and a miss overstates loss (`06-real-transcript-gap.md`).
+- Rebuilding a project under the same name leaves the rows cached from the old build looking valid. Give every build its own `@version`.
