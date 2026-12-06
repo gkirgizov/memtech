@@ -31,7 +31,7 @@ uv run datasets sample beam-1m -n 3   # questions with their evidence
 just test                             # CPU tests
 ```
 
-`results/runs.jsonl` records every run's command and commit. `uv run datasets build claude:<slug>` turns one of your own Claude Code projects into a memory benchmark ([`docs/claude-datasets.md`](docs/claude-datasets.md)).
+`results/runs.jsonl` records every run's command and commit. `scripts/omnimemeval-memtech.patch` adds this memory to [OmniMemEval](https://github.com/MemTensor/OmniMemEval) (at `f231d8c`) as the `memtech` backend, configured by `MEMTECH_REPO`, `MEMTECH_STATE_DIR` and `MEMTECH_FORMAT` (`lme`, `beam` or `locomo`). `uv run datasets build claude:<slug>` turns one of your own Claude Code projects into a memory benchmark ([`docs/claude-datasets.md`](docs/claude-datasets.md)).
 
 ## Layout
 
@@ -41,3 +41,7 @@ just test                             # CPU tests
     configs/  results/                run configs; small committed results and the runs.jsonl registry
     docker/  skypilot/  third_party/  the architecture harness: images, launch specs, zoology and flame
     tests/                            CPU only
+
+## License
+
+MIT, see [`LICENSE`](LICENSE).
