@@ -17,6 +17,7 @@ import json
 import os
 import random
 import re
+import sys
 import tempfile
 from collections import defaultdict
 from pathlib import Path
@@ -150,6 +151,9 @@ def claude_writer(model: str):
                 d = {"is_error": True, "result": err.decode()[-500:]}
             if not d.get("is_error"):
                 return d["result"]
+            print(
+                f"claude -p failed ({attempt + 1}/5): {str(d.get('result'))[:300]}", file=sys.stderr
+            )
             await asyncio.sleep(15 * 2**attempt)
         raise RuntimeError(f"claude -p failed 5 times: {d.get('result')}")
 
@@ -462,11 +466,39 @@ def review(slug: str) -> Path:
     return path
 
 
-def load(slug: str):
+def _items(sid: str, sess_id: str, turns: list[dict], evidence: set, atom: str) -> list:
+    """A session's memory items: whole turns, turns scored with their reply as the plugin scores
+    them (`exchange`), or pieces of bounded size (`segment`, ids numbered within the session)."""
+    from memtech.dmm import data
+    from memtech.memory import recall
+    from memtech.memory.pieces import piece_item, segment
+
+    out = []
+    for i, t in enumerate(turns):
+        turn = cs.Turn(sid, i, t["date"], t["text"], t["reply"])
+        gold = t["id"] in evidence
+        if atom == "segment":
+            for p in segment([turn]):
+                pid = f"{sid}_{len(out)}"
+                text, reply = (p.text, "") if p.role == "user" else ("", p.text)
+                item = data.Item(
+                    f"answer_{pid}" if gold else pid, sess_id, text, t["date"], reply, piece_item(p)
+                )
+                out.append(item)
+            continue
+        framed = recall._exchange(turn) if atom == "exchange" else ""
+        tid = f"answer_{t['id']}" if gold else t["id"]
+        out.append(data.Item(tid, sess_id, t["text"], t["date"], t["reply"], framed))
+    return out
+
+
+def load(name: str):
     """The project as benchmark questions: each verified question's evidence turns carry the
-    `answer_` prefix, abstention questions have none; the history is the same for every question."""
+    `answer_` prefix, abstention questions have none; the history is the same for every question.
+    `name` is `<slug>[@<version>][+exchange|+segment]`, the suffix choosing the memory items."""
     from memtech.dmm import data
 
+    slug, _, atom = name.partition("+")
     d = json.loads((OUT / f"{slug}.json").read_text())
     out = []
     for q in d["questions"]:
@@ -478,9 +510,7 @@ def load(slug: str):
             sid = s["id"]
             hit = any(t["id"] in evidence for t in s["turns"])
             sess_id = f"answer_{sid}" if hit else sid
-            for t in s["turns"]:
-                tid = f"answer_{t['id']}" if t["id"] in evidence else t["id"]
-                turns.append(data.Item(tid, sess_id, t["text"], t["date"], t["reply"]))
+            turns += _items(sid, sess_id, s["turns"], evidence, atom)
             sessions.append(
                 data.Item(sess_id, sess_id, " ".join(t["text"] for t in s["turns"]), s["date"])
             )

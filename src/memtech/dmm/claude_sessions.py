@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 PROJECTS = Path(os.path.expanduser("~/.claude/projects"))
+SAVED = Path(__file__).resolve().parents[3] / "data" / "claude" / "sessions"  # recovered copies
 TURN_CAP = 6000  # chars of a user prompt kept (pasted documents dominate otherwise)
 REPLY_CAP = 4000
 AUTOMATED = re.compile(
@@ -129,14 +130,28 @@ def load_session(path: Path, automated: bool = False, last_reply: bool = False) 
     return turns
 
 
+def _saved(slug: str, automated: bool) -> dict[str, list[Turn]]:
+    """Sessions recovered after Claude Code's cleanup deleted their transcripts."""
+    out: dict[str, list[Turn]] = {}
+    for f in SAVED.glob(f"{slug}.*.json"):
+        for s in json.loads(f.read_text())["sessions"]:
+            turns = [
+                Turn(s["source"], i, t["date"], t["text"], t["reply"])
+                for i, t in enumerate(s["turns"])
+            ]
+            out[s["source"]] = [t for t in turns if automated or not AUTOMATED.match(t.text)]
+    return out
+
+
 def load_project(slug: str, min_turns: int = 10, automated: bool = False) -> dict[str, list[Turn]]:
     """session id -> turns, oldest session first, sessions shorter than `min_turns` dropped."""
-    sessions = {}
-    for p in sorted(PROJECTS.joinpath(slug).glob("*.jsonl"), key=lambda p: p.stat().st_mtime):
+    sessions = _saved(slug, automated)
+    for p in PROJECTS.joinpath(slug).glob("*.jsonl"):
         ts = load_session(p, automated)
-        if len(ts) >= min_turns:
+        if len(ts) >= len(sessions.get(p.stem, [])):
             sessions[p.stem] = ts
-    return sessions
+    kept = {k: ts for k, ts in sessions.items() if len(ts) >= min_turns}
+    return dict(sorted(kept.items(), key=lambda kv: kv[1][0].timestamp))
 
 
 def stats(slug: str, min_turns: int = 10) -> str:

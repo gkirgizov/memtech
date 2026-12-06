@@ -139,7 +139,8 @@ def test_recall_keeps_what_clears_the_floor_most_probable_first(project, monkeyp
     texts = ["postgres 16 on the main db", "lunch at noon", "postgres replica in eu-west"]
     turns = [Turn("s", i, f"2026-11-0{i + 1}T10:00:00Z", t, "") for i, t in enumerate(texts)]
     p = _filter(lambda s: 0.9 if "replica" in s else 0.6 if "postgres" in s else 0.05)
-    context, n = recall.render(asyncio.run(recall.score("which postgres?", turns, p)))
+    probs = asyncio.run(recall.score("which postgres?", turns, p))
+    context, n = recall.render(recall.ranked(turns, probs))
     assert n == 2
     assert context.index("replica") < context.index("main db")
     assert "lunch" not in context
@@ -156,7 +157,7 @@ def test_the_first_typed_prompt_of_a_session_recalls_once(project, monkeypatch, 
     _transcript(project / "s1.jsonl", ("the release codename is BLUE-HERON", "noted"))
 
     async def certain(query, turns, transport=None):
-        return [recall.Hit(t, 0.95) for t in turns]
+        return [0.95 for _ in turns]
 
     monkeypatch.setattr(recall, "score", certain)
     event = {

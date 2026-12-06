@@ -19,6 +19,7 @@ class Message:
     date: str
     session: str
     position: int
+    framed: bool = False  # the node's item is the filter's whole text
 
 
 @dataclass
