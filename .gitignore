@@ -20,3 +20,44 @@ results/scratch/
 .DS_Store
 .idea/
 .vscode/
+# Lab generated artifacts
+.env
+/AGENTS.md
+/CLAUDE.md
+/CLAUDE.local.md
+/.prime/
+/.agents/skills/
+/.claude/skills/
+/.cursor/skills/
+/.factory/skills/
+/.opencode/skills/
+/.pi/skills/
+/outputs/
+/prime-rl/
+/environments/AGENTS.md
+/environments/*/outputs/
+/environments/*/dist/
+/environments/*/*.egg-info/
+/environments/*/__pycache__/
+
+# DMM: derived files regenerate in seconds from the raw filter runs
+results/dmm/*.log
+results/dmm/qa/
+results/dmm/s-*-bm25-*.jsonl
+results/dmm/*--*.jsonl
+data/dmm-cache.sqlite
+results/dmm/s-*.jsonl
+results/dmm/beam-*.jsonl
+results/dmm/need-*.jsonl
+# Storage-time artifacts (notes, digests, gists, rule flags): paid to build, too large for git
+results/dmm/notes*.jsonl
+results/dmm/*digests-*.jsonl
+results/dmm/gists*.jsonl
+results/dmm/rules-*.jsonl
+results/dmm/ledger-*.jsonl
+results/dmm/locomo-*.jsonl
+results/dmm/ledger2-*
+results/dmm/ledger2old-*
+results/dmm/rules2-*
+results/dmm/*-graph-*.jsonl
+results/dmm/graph-stats-*.json

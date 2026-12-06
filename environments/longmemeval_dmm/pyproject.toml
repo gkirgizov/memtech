@@ -1,0 +1,16 @@
+[project]
+name = "longmemeval-dmm"
+description = "LongMemEval QA over a memory arm's retrieved context, judged with LongMemEval's per-type prompts"
+tags = ["memory", "long-context", "qa", "eval"]
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "verifiers>=0.3.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build]
+include = ["longmemeval_dmm.py", "beam_judge.txt", "pyproject.toml"]

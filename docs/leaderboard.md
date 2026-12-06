@@ -1,0 +1,115 @@
+# Leaderboard
+
+Our arms against published systems, per benchmark. Kept current with each result; the narrative is in `JOURNAL.md`. Sources and conditions for every rival row: `docs/rival-systems.md`. Numbers are comparable only within one harness: the answerer, judge and context budget move LongMemEval by 10–40 points (see `docs/rival-systems.md`). Our rows use one harness per benchmark, stated once at the top of each table. Rival rows carry their own conditions; **same harness** marks rows measured under one protocol by a neutral party.
+
+## LongMemEval-S (500 questions; ours: 400-question test split, answerer gpt-6-luna, judge gpt-5-mini with the official per-type prompts, 16k-character context)
+
+| system | QA accuracy | turn R@5 | conditions | date |
+|---|---|---|---|---|
+| **ours: Jev flat filter** | **0.910** | **0.875** | one Noul per stored message | 2026-09-26 |
+| ours: Kev-0.8B + BM25 fusion | 0.796 | 0.709 | open 0.8B model, RRF with BM25 | 2026-09-26 |
+| ours: Kev-0.8B rerank of BM25 top 10 | 0.759 | 0.670 | reads 5% of the text | 2026-09-26 |
+| ours: BM25 (tuned) | 0.734 | 0.614 | control | 2026-09-26 |
+| ours: Kev-4B flat | — | 0.753 | 93 questions | 2026-09-26 |
+| ours: cross-encoder bge-reranker-v2-m3 | — | 0.763 | control, 337 questions | 2026-09-27 |
+| ours: dense Qwen3-Embedding-0.6B | — | 0.693 | control, 205 questions | 2026-09-27 |
+| ours: oracle context | 0.935 | 1.0 | gold sessions in context | 2026-09-26 |
+| ours: no memory | 0.066 | — | | 2026-09-26 |
+| Mastra Observational Memory | 0.949 | — | vendor; gpt-5-mini answerer, gpt-4o judge; ~30k-token log in prompt, no retrieval | 2026-02 |
+| Hindsight | 0.946 / 0.914 | — | vendor page (answerer and judge undisclosed) / paper (Gemini-3 Pro, judge gpt-oss-120b) | 2025-12 |
+| Mem0 (cloud) | 0.944 | — | vendor; gpt-4o answerer and judge; contested judge prompt | 2026-09 |
+| Honcho | 0.904 / 0.926 | — | vendor; Haiku 4.5 / Gemini 3 Pro answerer, gpt-4o judge, agentic multi-call read | 2025-12 |
+| MemOS | 0.892 | — | same harness (OmniMemEval: gpt-4.1-mini answerer, gpt-4o-mini judge), run by its authors | 2026 |
+| Emergence (RAG + cross-encoder) | 0.860 | — | vendor; gpt-4o answerer | 2025-06 |
+| Zep / Graphiti | 0.798 / 0.712 | — | same harness, 117k tokens of context / paper, gpt-4o | 2026 / 2025-01 |
+| Letta | 0.777 | — | same harness | 2026 |
+| Hindsight | 0.722 | — | same harness | 2026 |
+| Supermemory | 0.661 / 0.852 | — | same harness / vendor (gemini-3-pro, gpt-4o judge) | 2026 |
+| MAGMA | 0.612 | — | paper; gpt-4o-mini judge | 2026-04 |
+| Mem0 (open source) | 0.560 / 0.727 | — | same harness / independent 88-question subset (MemDelta) | 2026 |
+| full context, gpt-4o | 0.606 | — | LongMemEval paper (S) | 2024 |
+| best RAG in the paper | 0.720 | 0.644 | LongMemEval paper (M, Stella-v5, fact-expanded keys) | 2024 |
+| oracle, gpt-4o | 0.870 / 0.924 | 1.0 | LongMemEval paper, plain / chain-of-note | 2024 |
+
+Read cost of our flat filter: 27k tokens, $0.0011, 0.7 s per query.
+
+## BEAM-100K (20 conversations, 400 questions; ours: answerer gpt-6-luna, BEAM's official gpt-4.1-mini rubric judge, all questions)
+
+| system | accuracy | turn R@5 | conditions | date |
+|---|---|---|---|---|
+| **ours: Jev flat, 32k context** | **0.779** | 0.479 | | 2026-09-27 |
+| ours: Jev flat, 64k | 0.776 | 0.479 | plateau | 2026-09-27 |
+| ours: Jev flat + message notes, 16k | 0.762 | | notes replace user text, no replies | 2026-09-27 |
+| ours: Jev flat + exchange notes, 16k | 0.757 | | +0.055 on 3–9-evidence questions | 2026-09-27 |
+| ours: Jev flat, 16k | 0.755 | 0.479 | reference | 2026-09-27 |
+| ours: Jev flat, 8k | 0.680 | | | 2026-09-27 |
+| ours: BM25, 16k | 0.676 | 0.346 | control | 2026-09-27 |
+| ours: oracle, 16k | 0.843 | 1.0 | | 2026-09-27 |
+| Hindsight | 0.734 / 0.750 | — | vendor blog / vendor page; judge unstated | 2026-04 |
+| Viking / Mem0 / Hindsight / Letta / Zep / MemOS | 0.708 / 0.704 / 0.702 / 0.692 / 0.687 / 0.669 | — | same harness (OmniMemEval: gpt-4.1-mini answerer, gpt-4o-mini judge, not BEAM's official rubric judge) | 2026 |
+| Honcho | 0.630 | — | vendor, custom rubric harness | 2025-12 |
+| LIGHT (BEAM paper) | 0.358 | — | paper; Llama-4-Maverick | 2025-10 |
+| RAG (BEAM paper) | 0.323 | — | paper; Llama-4-Maverick | 2025-10 |
+
+## BEAM-1M (ours: first 5 conversations = dev, 100 questions; conversations 6–15 = held-out, 200 questions; same harness as 100K)
+
+| system | accuracy | turn R@5 | tokens read / query | conditions | date |
+|---|---|---|---|---|---|
+| **ours: Jev flat + message notes, 16k** | **0.739** | 0.303 | 156k | dev; 10+-evidence band 0.51 vs 0.23 raw | 2026-09-27 |
+| ours: Jev flat, 32k | 0.722 | 0.303 | 156k | dev | 2026-09-27 |
+| ours: session timeline + raw, 32k | 0.726 | | 156k | dev; digests truncated, inconclusive | 2026-09-27 |
+| ours: Jev flat, 16k | 0.674 | 0.303 | 156k | dev | 2026-09-27 |
+| ours: block walk (heads, live), 16k | 0.652 | ≈ flat | 46–61k | dev; recall parity at 0.39× tokens | 2026-09-27 / 09-30 |
+| ours: BM25, 16k | 0.629 | 0.202 | 0 | dev, control | 2026-09-27 |
+| ours: oracle, 16k / 64k | 0.792 / 0.829 | 1.0 | | dev | 2026-09-27 |
+| **ours: memory graph (soft path over the titles ledger), 16k** | **0.693 held-out / 0.676 dev** | — | 38k billed (0.3× flat) | all 300 q paired with flat: +0.008 [−0.039, +0.055] held-out; instruction +0.146, preference +0.150, aggregation +0.055, temporal −0.175; $0.0016 filter + $0.003 answer per q; 1.7 s recall | 2026-10-03 |
+| ours: Jev flat, 16k, held-out | 0.684 | 0.224 | 105k | conversations 6–15, all 200 q (abstention included) | 2026-10-03 |
+| ours: block walk (heads, live), held-out | — | top-10 share −0.006 vs flat | 62k (0.63×) | conversations 6–15, 200 q | 2026-09-30 |
+| ours: session screen + block walk, held-out single-fact | — | top-10 share +0.002, top-30 −0.04 vs flat | 0.43× flat | trained screen (session openings + BM25), opens 26% of sessions | 2026-09-30 |
+| ours: thread ledger, aggregation questions (60, conv 1–15), 16k | 0.538 vs 0.457 raw | | 13k thread scan + flat | +0.082 [+0.017, +0.147]; held-out alone +0.039 (n.s.) | 2026-09-30 |
+| ours: memory graph, temporal + lexical feeders, held-out single-fact | — | coverage 16k 0.636 vs flat 0.584 (+0.052 [+0.018, +0.086]) | 35k (0.34×) | offline, cached scores; QA pending | 2026-10-01 |
+| ours: memory graph, lexical feeder only, held-out single-fact | — | coverage 16k 0.599 (+0.015 n.s.) | 13k (0.13×), constant in history | offline | 2026-10-01 |
+| Hindsight | 0.739 | — | | vendor; judge unstated; all 35 conversations | 2026-04 |
+| Mem0 (cloud) | 0.641 / 0.701 | — | 6.7k | vendor blog / vendor harness README (gpt-4o); inconsistent | 2026-09 |
+| Honcho | 0.631 | — | | vendor | 2025-12 |
+| LIGHT (BEAM paper) | 0.336 | — | | paper | 2025-10 |
+| RAG (BEAM paper) | 0.307 | — | | paper | 2025-10 |
+
+BEAM-10M (not run by us): vendor: Hindsight 0.641, Mem0 0.486, Honcho 0.406; same harness (OmniMemEval): Hindsight 0.598, Viking 0.581, mem9 0.573, MemOS 0.568, Zep 0.561, Cognee 0.560, Mem0 0.433; BEAM paper: LIGHT 0.266, RAG 0.249.
+
+## LoCoMo (10 conversations, 1,986 questions; ours: answerer and judge gpt-4o-mini at temperature 0, Jev-Mem's prompts and scoring code, 16k-character context)
+
+Jev-Mem's protocol passes the gold question category to the answer prompt and scores adversarial questions by string match ("not found" gets full credit), so its adversarial number measures the prompt, not the memory. We report it both ways.
+
+| system | accuracy | turn R@5 | conditions | date |
+|---|---|---|---|---|
+| **ours: Jev flat, Jev-Mem protocol** | **0.791** | 0.773 | category-aware prompts, as in their paper; single-hop 0.879, multi-hop 0.724, open-domain 0.679, temporal 0.531, adversarial 0.879 | 2026-09-30 |
+| ours: Jev flat, clean protocol | 0.668 (0.722 without adversarial) | 0.773 | same prompts and judge, no category label; adversarial 0.482 | 2026-09-30 |
+| **ours: memory graph (soft path over the titles ledger), clean protocol** | **0.684** (+0.016 [+0.000, +0.031] paired vs flat) | — | same prompts and judge; adversarial 0.585 (+0.103), multi-hop 0.628 (−0.033), single-hop 0.816, temporal 0.577, open-domain 0.510; 31k filter tokens per question vs 53k flat; $0.0006 per answer | 2026-10-03 |
+| ours: BM25 | — | 0.404 | control | 2026-09-30 |
+| MemOS | 0.888 | same harness (OmniMemEval) | 2026 |
+| Hindsight | 0.820 / 0.896 | same harness / paper (Gemini-3 Pro) | 2026 / 2025-12 |
+| Jev-Mem | 0.777 | paper; gpt-4o-mini answerer and judge; adversarial 0.96 | 2026-09 |
+| Mem0 | 0.777 / 0.669 / 0.925 | same harness / paper / vendor 2026 | 2026 / 2025-04 / 2026-09 |
+| Letta | 0.771 | same harness | 2026 |
+| MAGMA | 0.700 | paper; gpt-4o-mini answerer and judge | 2026-04 |
+| Zep | 0.638 | same harness | 2026 |
+| full context, gpt-4o-mini | 0.481 / 0.729 | Jev-Mem paper / Mem0 paper | 2026 / 2025 |
+
+## Our revisions, in order
+
+| date | change | LongMemEval-S QA | BEAM-100K | BEAM-1M dev | tokens / query at 1M |
+|---|---|---|---|---|---|
+| 09-26 | BM25 baseline | 0.734 | 0.676 | 0.629 | 0 |
+| 09-26 | Kev-0.8B fusion | 0.796 | | | |
+| 09-26 | Jev as the index | 0.910 | 0.755 | 0.674 | 156k |
+| 09-27 | 32k budget | | 0.779 | 0.722 | 156k |
+| 09-27 | storage-time notes | | 0.762 | 0.739 | 156k |
+| 09-27 | block walk | | | 0.652 | 46k |
+| 09-30 | gate, rules slot, notes v2, live routing | offline verdicts only | | | 61k |
+| 09-30 | session screen (trained, transfers to LoCoMo) | | | | 0.43× flat (single-fact) |
+| 09-30 | thread ledger (aggregation) | | | +0.08 on aggregation | |
+| 09-30 | LoCoMo, Jev flat | | | | LoCoMo 0.791 (Jev-Mem protocol) / 0.668 (clean) |
+| 10-01 | memory graph read path (session screen + BM25 feeders → block walk), offline | | | held-out single-fact coverage 0.636 vs flat 0.584 at 16k | 35k (0.34×); lexical path alone 13k, constant in history size |
+| 10-01 | adaptive thread share + widen before abstaining; store-enforced attachment (c1/c6/c13) | | | held-out single-fact coverage 0.647 vs flat 0.584; thread growth slope 1.2 → 0.6 | 36k (0.34×) without threads, 54k (0.52×) with |
+| 10-03 | memory graph benchmark: soft path, titles ledger, topics session item, all threads under a cap | | | BEAM-1M held-out 0.693 vs flat 0.684 (300 q paired); LoCoMo 0.684 vs 0.668 (1,986 q) | 38k billed (0.3×), 1.7 s |

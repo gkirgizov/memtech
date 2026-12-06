@@ -3,7 +3,15 @@ name = "memtech"
 version = "0.1.0"
 description = "Benchmark infrastructure and baselines for in-loop learned LLM memory (memtech R&D program)"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "python-dotenv>=1",
+    "rich>=13",
+    "typer>=0.12",
+    "verifiers>=0.3.0",
+]
+
+[project.scripts]
+datasets = "memtech.dmm.datasets:app"
 
 [dependency-groups]
 dev = [
@@ -22,6 +30,18 @@ synth = [
     "tqdm",
     "wandb",   # zoology.config -> zoology.utils imports these at module level
     "pandas",
+]
+# Decision-model memory track (src/memtech/dmm): API-only, runs on the Mac.
+dmm = [
+    "numpy",
+    "httpx>=0.27",
+    "rank-bm25==0.2.2",
+    "scikit-learn>=1.5",  # trained reranker over filter features
+]
+# DMM local neural controls (dense retriever, cross-encoder) on MPS/CUDA.
+dmm-local = [
+    "sentence-transformers>=5",
+    "torch>=2.7",
 ]
 # Eval harness for T1/T3 (lm-eval) and T4 (kvpress). kvpress is linux-only (flash-attn path).
 eval = [
