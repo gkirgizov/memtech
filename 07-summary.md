@@ -47,7 +47,7 @@ The direction this points to is units that do not depend on the corpus: segments
 
 ## Cost
 
-A read at 1M tokens of history takes 38k filter tokens ($0.0016) in 4 requests, 1.7 s median. The answer costs more than the memory. Writes cost about $0.001 per ten messages, independent of the store's size. The saving is tokens and how they grow with history, not latency: a flat scan runs its requests in parallel and finishes in similar time. Below a few hundred thousand characters of history, the flat filter already finds nearly all the evidence and the graph does not pay.
+A read at 1M tokens of history takes 38k filter tokens ($0.0016) in 4 requests, 1.7 s median. At 10M (one conversation) it takes 212k ($0.009) and about 2 s, where a flat scan takes 1.82M ($0.08) and 18 s. The answer costs more than the memory. Writes cost about $0.001 per ten messages, independent of the store's size. The saving is tokens and how they grow with history, not latency: a flat scan runs its requests in parallel and finishes in similar time. Below a few hundred thousand characters of history, the flat filter already finds nearly all the evidence and the graph does not pay.
 
 ## Against published systems
 
@@ -58,7 +58,7 @@ In OmniMemEval, MemTensor's shared harness, every system gets the same answerer 
 - Corpus-independent units, confirmed on several real projects: the plan in `06-real-transcript-gap.md`.
 - A real-data benchmark clean enough to confirm a repair: a judge that must quote its support, evidence that counts every restatement of a fact, and facts marked when they live in replies.
 - A utility model for the context. Calibrated probabilities alone let short messages crowd it.
-- Scale: BEAM-10M, projected at 65k filter tokens per question (0.04× a flat scan). OmniMemEval runs it too, for about $20–30.
+- Scale: on one BEAM-10M conversation the graph matched the flat filter (0.69 against 0.66, 20 questions) at 0.12× the filter tokens, but its read cost 212k tokens, three times the projection, because it scores every thread. More conversations, and a level above threads, are next.
 - A self-hosted filter, so the memory does not depend on one API.
 - The write path: extraction separate from attachment, hub splitting, structure learned end to end.
 
