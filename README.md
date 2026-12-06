@@ -4,6 +4,24 @@ Research on long-term memory for LLMs that stays cheap and fast as history grows
 
 Most of the work so far is one track, decision-model memory. A model that judges stored items against a question, with calibrated probabilities, serves as the retrieval step. In OmniMemEval's shared harness that step alone ranks first of 20 systems on LoCoMo, second of 18 on LongMemEval-S and fifth of 16 on BEAM-100K, with about 4k tokens of context per question. A memory graph around it scores only a fraction of the history. On BEAM-1M and LoCoMo the graph matches scoring every message at a third of the tokens, about $0.002 and 2 seconds per question. On a real Claude Code project it does not transfer yet. Start with [`07-summary.md`](07-summary.md), negative results included.
 
+## Use it in Claude Code
+
+The flat filter also ships as a Claude Code plugin: memory across your sessions in each project.
+
+```bash
+claude plugin install memtech --marketplace gkirgizov/memtech
+```
+
+It needs [uv](https://docs.astral.sh/uv/) and an [OpenRouter key](https://openrouter.ai/keys), exported as `OPENROUTER_API_KEY` or saved in Claude Code with `/plugin configure memtech@memtech`.
+
+- When a session ends, its exchanges are copied to `~/.memtech`, so they outlive Claude Code's transcript cleanup. Delete that folder to forget.
+- On the first prompt of a session, the filter judges every exchange from the project's earlier sessions against that prompt. The ones it rates at p 0.3 or more go into the context, up to 16k characters.
+- The `recall` tool searches the same memory whenever Claude needs to.
+- Recall sends those exchanges to TypeSafe's Jev through OpenRouter. It reads the whole history each time, about 1k tokens per exchange: $0.04 per recall for a project with 1,000 exchanges.
+- Unlike the benchmark runs, the filter reads each prompt with the reply it got, because a coding session's results live in replies. That variant has not been benchmarked.
+
+`MEMTECH_AUTO_RECALL=0` turns off the first-prompt recall and keeps the tool. The same recall runs in a terminal: `uvx --from git+https://github.com/gkirgizov/memtech memtech-memory recall "question"`.
+
 ## What is here
 
 | | |
@@ -36,6 +54,7 @@ just test                             # CPU tests
 ## Layout
 
     src/memtech/dmm/                  filter clients, benchmark loaders, retrieval arms, QA rows, the Claude-project dataset tool
+    src/memtech/memory/               the Claude Code plugin: store, recall, MCP server and hooks (manifest in .claude-plugin/)
     src/memtech/memgraph/             the memory graph: store, writer, walk, read path, calibration, evaluation
     environments/                     the QA environment that answers and judges
     configs/  results/                run configs; small committed results and the runs.jsonl registry

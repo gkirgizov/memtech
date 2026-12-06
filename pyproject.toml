@@ -4,14 +4,13 @@ version = "0.1.0"
 description = "Benchmark infrastructure and baselines for in-loop learned LLM memory (memtech R&D program)"
 requires-python = ">=3.11"
 dependencies = [
-    "python-dotenv>=1",
-    "rich>=13",
-    "typer>=0.12",
-    "verifiers>=0.3.0",
+    "httpx>=0.27",
+    "mcp>=1.2,<2",  # 2.x renamed FastMCP; verifiers still runs on 1.x
 ]
 
 [project.scripts]
 datasets = "memtech.dmm.datasets:app"
+memtech-memory = "memtech.memory.cli:main"
 
 [dependency-groups]
 dev = [
@@ -33,10 +32,14 @@ synth = [
 ]
 # Decision-model memory track (src/memtech/dmm): API-only, runs on the Mac.
 dmm = [
+    "python-dotenv>=1",
+    "rich>=13",
+    "typer>=0.12",
+    "verifiers>=0.3.0",
     "numpy",
-    "httpx>=0.27",
     "rank-bm25==0.2.2",
     "scikit-learn>=1.5",  # trained reranker over filter features
+    "longmemeval-dmm",  # the QA environment, so uv sync keeps it installed
 ]
 # DMM local neural controls (dense retriever, cross-encoder) on MPS/CUDA.
 dmm-local = [
@@ -56,7 +59,10 @@ train = [
 ]
 
 [tool.uv]
-default-groups = ["dev"]
+default-groups = ["dev", "dmm"]
+
+[tool.uv.sources]
+longmemeval-dmm = { path = "environments/longmemeval_dmm", editable = true }
 
 [build-system]
 requires = ["hatchling"]

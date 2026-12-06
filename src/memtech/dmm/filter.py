@@ -20,7 +20,7 @@ from pathlib import Path
 import httpx
 
 from memtech.dmm import data
-from memtech.dmm.run import Scored
+from memtech.dmm.data import Scored
 
 CACHE = Path(__file__).resolve().parents[3] / "data" / "dmm-cache.sqlite"
 ITEM_CHAR_CAP = (

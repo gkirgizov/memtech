@@ -2,6 +2,15 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-12-06 (evening) — The flat filter as a Claude Code plugin
+
+**What.** `src/memtech/memory`: each project's exchanges copied out of Claude Code's transcripts, recall by the flat filter, an MCP `recall` tool, and two hooks (recall on a session's first prompt, copy at its end). One-line install, in the README. Tested in real Claude Code sessions: a fact planted in one session came back in the next through both the hook and the tool.
+
+**Conclusions.**
+- In coding sessions a turn's result lives in the assistant's reply, so the plugin's filter reads the prompt and its reply together. Prompt alone, a question about BEAM-10M's cost found nothing; with the reply it found the exchange at p 0.82. Not benchmarked.
+- Typed turns had two holes: messages typed while the assistant worked (queued) and prompts given through `claude -p` (`turnOrigin: sdk`) were dropped as automated. Both count now, and a turn keeps the message each hand-back ended with.
+- Injected memory has to say where it came from. Unlabelled, Haiku declined to use a recalled fact it could not verify. With the source named, Haiku and Sonnet both used it.
+
 ## 2026-12-06 (later) — In a shared harness the flat filter stands with the leaders
 
 **What.** The flat filter entered MemTensor's OmniMemEval as a backend (`src/memtech/dmm/omnimem.py`, harness patch in `scripts/`). The harness's answerer (gpt-4.1-mini) and judge (gpt-4o-mini) ran LongMemEval-S (500 questions), BEAM-100K (400) and LoCoMo (1,540) next to its other systems. Filter requests were rebuilt byte for byte and came from the September cache; answering and judging cost $4.90.
