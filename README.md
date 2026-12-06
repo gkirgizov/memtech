@@ -2,7 +2,7 @@
 
 Research on long-term memory for LLMs that stays cheap and fast as history grows.
 
-Most of the work so far is one track, decision-model memory. A model that judges stored items against a question, with calibrated probabilities, serves as the retrieval step. In OmniMemEval's shared harness that step alone ranks second of 18 systems on LongMemEval-S and fifth of 16 on BEAM-100K, while sending the answerer the fewest tokens among the leaders. A memory graph around it scores only a fraction of the history. On BEAM-1M and LoCoMo the graph matches scoring every message at a third of the tokens, about $0.002 and 2 seconds per question. On a real Claude Code project it does not transfer yet. Start with [`07-summary.md`](07-summary.md), negative results included.
+Most of the work so far is one track, decision-model memory. A model that judges stored items against a question, with calibrated probabilities, serves as the retrieval step. In OmniMemEval's shared harness that step alone ranks first of 20 systems on LoCoMo, second of 18 on LongMemEval-S and fifth of 16 on BEAM-100K, with about 4k tokens of context per question. A memory graph around it scores only a fraction of the history. On BEAM-1M and LoCoMo the graph matches scoring every message at a third of the tokens, about $0.002 and 2 seconds per question. On a real Claude Code project it does not transfer yet. Start with [`07-summary.md`](07-summary.md), negative results included.
 
 ## What is here
 
