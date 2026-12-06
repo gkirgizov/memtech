@@ -163,6 +163,7 @@ class Hybrid:
         self.cached = Cached(variant, ledger_name, session_gran)
         self.live = Live(client)
         self.variant = variant
+        self.session_gran = session_gran
         self.ledger_name = ledger_name
         for level in LEVELS:
             path = self._path(level)
@@ -174,7 +175,13 @@ class Hybrid:
         try:
             return await self.cached.score(g, q, level, nodes)
         except MissingScores:
-            pass
+            if level == "session" and self.session_gran != "shead":
+                # the graph holds only the openings item; scoring it would pass for the other
+                raise RuntimeError(
+                    f"no {self.session_gran} session scores for {q.qid}: run `python -m "
+                    f"memtech.dmm.run filter jev --variant {self.variant} "
+                    f"--gran {self.session_gran}` first"
+                ) from None
         have = self.cached.rows[level].get(q.qid, {})
         known = {n: have[k] for n, k in ((n, _row_key(g, level, n)) for n in nodes) if k in have}
         fresh = await self.live.score(g, q, level, [n for n in nodes if n not in known])

@@ -122,3 +122,10 @@ def test_cached_reports_missing_levels():
     g, q = _graph()
     with pytest.raises(walk.MissingScores):
         asyncio.run(walk.Cached("none").score(g, q, "message", g.of_kind("message")))
+
+
+def test_live_scoring_refuses_a_session_item_the_graph_does_not_hold():
+    scorer = walk.Hybrid("no-such-variant", None, session_gran="stopics")
+    q = data.Question("q1", "", "?", "", "", (), (), ())
+    with pytest.raises(RuntimeError, match="--gran stopics"):
+        asyncio.run(scorer.score(None, q, "session", [0]))

@@ -4,15 +4,18 @@ What we learnt and what we expect to learn next, newest first. Numbers and table
 
 ## 2026-12-06 (night) — The graph on one BEAM-10M conversation
 
-**What.** BEAM-10M's first conversation (9,948 user messages, 49M characters, 20 questions) through the BEAM-1M benchmark's pipeline: rules, the titles ledger, the soft read, and QA by gpt-6-luna under BEAM's judge, against the flat filter on the same questions. A 10M session nests ten dated batches of about 90 user messages, the size of a BEAM-1M session, so each batch became a session. $2.53 on OpenRouter.
+**What.** BEAM-10M's first conversation (9,948 user messages, 49M characters, 20 questions) through the BEAM-1M benchmark's pipeline: rules, the titles ledger, the topics item per session, the soft read, and QA by gpt-6-luna under BEAM's judge. The flat filter ran on the same questions, and both arms were answered and judged twice. A 10M session nests ten dated batches of about 90 user messages, the size of a BEAM-1M session, so each batch became a session. $2.92.
 
 **Conclusions.**
-- At 10M the graph kept the flat filter's accuracy on this sample, 0.692 against 0.655 (paired +0.037 [−0.166, +0.241], 20 questions), reading an eighth of the tokens (212k against 1.82M) in about 2 s against 18 s.
-- The read costs three times the 65k projected: it scores every thread, and the ledger grew 342 of them. A level above threads remains the lever for 10M and beyond.
-- Building the graph cost $1.19 for the conversation, three times the estimator's figure. Attaching facts to threads takes most of the filter tokens.
+- At 10M the graph holds the flat filter's accuracy on this sample: 0.717 and 0.626 over the two passes against 0.655 and 0.661 (averaged +0.014 [−0.175, +0.195]). It reads about 81k filter tokens against 1.82M, in about 2 s against 18 s.
+- Twenty questions cannot rank the arms. Answering and judging the same context again moves a question's score by 0.10–0.17. A pass graded by another judge model by mistake (gpt-5.4-nano) put flat ahead, 0.49 to 0.41.
+- The read lands near the projection, 81k against 65k. The difference is threads: 165 scored at 267 tokens each, against 137 at 200.
+- The first version of this run reported 212k and 0.692. It had skipped the topics item. The read fell back to scoring each session by its openings (147k of the 212k) and fed those scores to a screen trained on the topics item. The live path now refuses that fallback.
+- Building the graph cost $1.19 against an estimate of $0.34. Without an earlier ledger for a conversation, the estimator prices every block against an empty store. In the real build each block's facts are judged against candidate threads (25× the filter tokens), and the writer reads twice and writes three times as much. The estimate now says it is a lower bound.
 - Only about a third of single-fact evidence reaches a 16k context in either arm. Aggregation evidence arrives almost only as thread facts (0.15 against 0.01).
+- Overriding a judge's URL on the eval command line resets its model to the library default. Pin the model in the same override.
 
-**Next.** More conversations, for an interval that can separate the arms. A graph backend for OmniMemEval would put it next to the 13 systems it has run at 10M.
+**Next.** All ten conversations in OmniMemEval's harness, where 13 systems have 10M scores (best 65.1). The flat backend exists (about $16); the graph needs one.
 
 ## 2026-12-06 (evening) — The flat filter as a Claude Code plugin
 
