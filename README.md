@@ -1,8 +1,8 @@
 <h1 align="center">memtech</h1>
 
 <p align="center">
-  <b>Memory for AI agents that rereads everything, every time.</b><br>
-  Nothing to index. Nothing summarized away. About two seconds and a fraction of a cent per lookup.
+  <b>Agent memory that decides what matters when you ask, not when you store.</b><br>
+  Nobody knows in advance what will matter later. So it doesn't guess.
 </p>
 
 <p align="center">
@@ -10,14 +10,19 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
 </p>
 
-Most agent memory decides up front what is worth keeping. It extracts facts, writes summaries and builds a search index, then answers from what survived. memtech keeps every message exactly as it was written. When your agent needs something, a small, fast model reads the whole history and hands back the messages that matter.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/idea-dark.svg">
+  <img alt="Two timelines. Most memory decides while storing: it keeps what looks important before any question exists, so the detail needed later is not there when the question arrives. memtech keeps every message as written and decides when the question arrives, so the detail is found." src="docs/img/idea-light.svg">
+</picture>
+
+Most agent memory extracts, summarizes and indexes each message as it arrives, before anyone has asked a question. That works when the task is narrow enough to predict the questions. memtech keeps every message as written, and when a question comes, a small model checks each one against it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/omnimemeval-dark.svg">
   <img alt="OmniMemEval scores of every memory system on LoCoMo, LongMemEval-S and BEAM-100K. memtech is 1st of 20 with 91.8, 2nd of 18 with 90.4 and 5th of 16 with 71.2." src="docs/img/omnimemeval-light.svg">
 </picture>
 
-**1st of 20, 2nd of 18, 5th of 16.** That is where memtech lands on [OmniMemEval](https://github.com/MemTensor/OmniMemEval), a public test bench for agent memory. It is ahead of Mem0, Zep and Letta on all three boards, narrowly on BEAM. The top few on each board are close enough to call a tie, and the memtech rows are our own run. [All the numbers](docs/leaderboard.md).
+**1st of 20, 2nd of 18, 5th of 16** on [OmniMemEval](https://github.com/MemTensor/OmniMemEval), a public test bench for agent memory. That is ahead of Mem0, Zep and Letta on all three boards, narrowly on BEAM. The top few on each board are close enough to call a tie, and the memtech rows are our own run. [All the numbers](docs/leaderboard.md).
 
 ## Try it in Claude Code
 
@@ -38,30 +43,29 @@ It needs [uv](https://docs.astral.sh/uv/) and an [OpenRouter key](https://openro
 
 </details>
 
-## Why it's different
+## What deciding late buys you
 
-- **Nothing to set up.** No database, no embeddings, no background jobs. Saving a message is the whole write, and it can be recalled at once.
-- **Nothing lost.** You get back the exact words that were said, not a model's summary of them.
-- **Fast.** About 2 seconds per lookup, for histories up to a million tokens.
-- **Cheap.** A tenth of a cent per lookup at 100k tokens of history. Under half a cent at a million.
-- **Honest about doubt.** Every result comes with the probability that it is relevant, and those probabilities hold up. When nothing fits, it says so.
+- **Nothing is forgotten by mistake.** No step decides at storage what is worth keeping. The detail you need next month is still there, in the exact words.
+- **It doesn't need to know your task.** No schema to design, no prompt telling it what to extract.
+- **Nothing to set up.** No database, no embeddings, no background jobs. Storing a message is appending it.
+- **Fast and cheap.** About 2 seconds per lookup, up to a million tokens of history. A tenth of a cent at 100k tokens, under half a cent at a million.
+- **Honest about doubt.** Every result comes with the probability that it is relevant. When nothing fits, it says so.
 
-## Where it falls short
+We tested deciding early too: a model that predicts at storage time what will be needed. It worked on one benchmark and did no better than chance on the other.
 
-- **Long histories get slow and costly.** Rereading everything takes 18 seconds and 8 cents at ten million tokens.
-- **It loses track of order.** "Which came first?" is the question it misses most: 34 out of 100 on BEAM's ordering questions.
+## What it costs
+
+- **The work moves to the question.** Each lookup reads the history, so time and cost grow with it: 18 seconds and 8 cents at ten million tokens.
+- **Some things are worth preparing.** Standing instructions ("always use metric") and totals over many scattered facts did better in our tests with some work at storage time. The plugin does neither yet.
+- **It loses track of order.** "Which came first?" is the question it misses most: 34 out of 100 on BEAM.
 - **Your messages go to a hosted model.** Lookups run on TypeSafe's Jev through OpenRouter. The open model we tried in its place did worse than keyword search.
 - **The plugin is new.** It works end to end in real sessions. Its answers have not been benchmarked the way the core has.
 
 ## What's next
 
-Rereading everything stops being practical at a few million tokens of history. The memory graph, a prototype in this repo, files messages under sessions and topics as they arrive, then reads only the parts likely to matter. On a ten-million-token conversation it answered as well as full rereading, in 2 seconds instead of 18 and at a twentieth of the cost per lookup.
+Deciding late does not have to mean reading everything. Because every message is kept as written, an index can be built over the messages at any time, and rebuilt or thrown away without losing anything. Our prototype, the memory graph, groups messages by session and topic so a lookup can skip most of the history. Relevance is still judged only when the question comes.
 
-It is not in the plugin yet. That test was one conversation and 20 questions. The graph costs about a dollar to build at that size. And on a real coding project it did worse than plain rereading.
-
-## How it works
-
-One request carries your question and a few hundred stored messages to a model built for yes-or-no judgments. For each message it answers one thing: how likely is this to help? A long history is split over parallel requests. The best-rated messages go to your agent, most relevant first.
+On a ten-million-token conversation it answered as well as reading everything, in 2 seconds instead of 18 and at a twentieth of the cost. It is not in the plugin yet: that was one conversation and 20 questions, and on a real coding project it did worse than reading everything.
 
 ## Go deeper
 
@@ -96,7 +100,7 @@ just test                             # CPU tests
     environments/                     the QA environment that answers and judges
     configs/  results/                run configs; small committed results and the runs.jsonl registry
     docker/  skypilot/  third_party/  the architecture harness: images, launch specs, zoology and flame
-    scripts/                          the OmniMemEval backend patch and the generator of the chart above
+    scripts/                          the OmniMemEval backend patch and the generators of the two figures above
     tests/                            CPU only
 
 </details>
