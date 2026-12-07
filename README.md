@@ -65,7 +65,7 @@ We tested deciding early too: a model that predicts at storage time what will be
 
 Deciding late does not have to mean reading everything. Because every message is kept as written, an index can be built over the messages at any time, and rebuilt or thrown away without losing anything. Our prototype, the memory graph, groups messages by session and topic so a lookup can skip most of the history. Relevance is still judged only when the question comes.
 
-On a ten-million-token conversation it answered as well as reading everything, in 2 seconds instead of 18 and at a twentieth of the cost. On a real coding project of 335 exchanges it also answers as well as reading everything, from a quarter of the tokens. It is not in the plugin yet: that is one project and 57 questions, and it still misses facts buried deep in long replies.
+On a ten-million-token conversation it answered as well as reading everything, in 2 seconds instead of 18 and at a twentieth of the cost. It is not in the plugin yet, and it has not been measured on coding sessions.
 
 ## Go deeper
 
@@ -92,9 +92,9 @@ uv run datasets sample beam-1m -n 3   # questions with their evidence
 just test                             # CPU tests
 ```
 
-`results/runs.jsonl` records every run's command and commit. `scripts/omnimemeval-memtech.patch` adds this memory to [OmniMemEval](https://github.com/MemTensor/OmniMemEval) (at `f231d8c`) as the `memtech` backend, configured by `MEMTECH_REPO`, `MEMTECH_STATE_DIR` and `MEMTECH_FORMAT` (`lme`, `beam` or `locomo`). `uv run datasets build claude:<slug>` turns one of your own Claude Code projects into a memory benchmark ([`docs/claude-datasets.md`](docs/claude-datasets.md)).
+`results/runs.jsonl` records every run's command and commit. `scripts/omnimemeval-memtech.patch` adds this memory to [OmniMemEval](https://github.com/MemTensor/OmniMemEval) (at `f231d8c`) as the `memtech` backend, configured by `MEMTECH_REPO`, `MEMTECH_STATE_DIR` and `MEMTECH_FORMAT` (`lme`, `beam` or `locomo`).
 
-    src/memtech/dmm/                  filter clients, benchmark loaders, retrieval arms, QA rows, the Claude-project dataset tool
+    src/memtech/dmm/                  filter clients, benchmark loaders, retrieval arms, QA rows
     src/memtech/memory/               the Claude Code plugin: store, recall, MCP server and hooks (manifest in .claude-plugin/)
     src/memtech/memgraph/             the memory graph: store, writer, walk, read path, calibration, evaluation
     environments/                     the QA environment that answers and judges

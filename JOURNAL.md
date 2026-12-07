@@ -2,6 +2,17 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-12-07 — Our own question sets are withdrawn
+
+**What.** Every question set written from the user's Claude Code projects is deleted: October's ARC set and December's five-project sets. All 57 ARC questions were read. They invent scenarios the project never had ("continue the website redesign"), leave referents unnamed ("the source", "the next session"), ask "no information" questions whose answer is in the history, and garble the stale value in rubric items. A sample of the other sets shows the same faults. The sessions themselves are kept.
+
+**Conclusions.**
+- Every number from these sets is void: report 06, the real-project table, and the real-data results in the entries of 2026-10-03 and 2026-12-06.
+- The code they prompted is a no-op on the external benchmarks: BEAM-1M and LoCoMo contexts replay identically before and after it.
+- Decisions rest on external benchmarks only: BEAM, LoCoMo and LongMemEval.
+
+**Next.** The plugin's read path on BEAM's assistant chats, each prompt with its reply: flat against the graph, before the graph serves long histories.
+
 ## 2026-12-06 (late night) — The graph on real coding transcripts
 
 **What.** A benchmark built from five of the user's Claude Code projects: 135 verified questions, written by gpt-6-luna and checked by gpt-5-mini. Recall arms are judged on whether the context holds the answer; the judge must quote the span it relies on. Questions and contexts quote private sessions and stay out of the repository. On the largest project (ARC-AGI: 11 sessions, 335 exchanges, about 0.8M characters) there were two question sets and end-to-end QA, with gpt-6-luna answering and BEAM's judge grading twice. $3.05.
