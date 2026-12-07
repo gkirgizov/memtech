@@ -3,6 +3,7 @@
 memtech-memory serve                # stdio MCP server with the `recall` tool
 memtech-memory hook < event.json    # UserPromptSubmit and SessionEnd
 memtech-memory recall "question"    # in a project directory
+memtech-memory build <project>      # the memory graph, run in the background by the hooks
 """
 
 from __future__ import annotations
@@ -24,13 +25,23 @@ def _project() -> Path:
     return Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
 
 
-async def _recall(project: str, query: str) -> str:
-    from memtech.memory import recall
+async def _context(project: str, query: str) -> tuple[str, int]:
+    """The memory graph's walk once reading the whole history costs more and the graph is built;
+    the flat filter otherwise, with a build started so the graph catches up."""
+    from memtech.memory import graph, recall
 
     turns = store.turns(project)
-    if not turns:
+    if graph.walk_pays(turns):
+        if graph.complete(project, turns):
+            return await graph.read(project, query)
+        graph.start_build(project)
+    return recall.render(recall.ranked(turns, await recall.score(query, turns)))
+
+
+async def _recall(project: str, query: str) -> str:
+    if not store.turns(project):
         return "No earlier session of this project is stored yet."
-    context, _ = recall.render(recall.ranked(turns, await recall.score(query, turns)))
+    context, _ = await _context(project, query)
     return context or "Nothing from earlier sessions in this project bears on this."
 
 
@@ -60,16 +71,19 @@ def hook() -> None:
     event = json.load(sys.stdin)
     transcript = Path(event["transcript_path"])
     if event["hook_event_name"] == "SessionEnd":
-        if transcript.exists():
-            store.save(transcript)
+        if transcript.exists() and store.save(transcript):
+            from memtech.memory import graph
+
+            if graph.walk_pays(store.turns(transcript.parent.name)):
+                graph.start_build(transcript.parent.name)
         return
     prompt = event.get("prompt", "")
     if AUTOMATED.match(prompt) or not store.first_prompt(event["session_id"]):
         return  # slash commands and turns Claude started itself keep the session's recall
-    store.remember_root(transcript.parent.name, str(_project()))
+    project = transcript.parent.name
+    store.remember_root(project, str(_project()))
     store.sync(transcript.parent, live=event["session_id"])
-    turns = store.turns(transcript.parent.name)
-    if not turns or os.environ.get("MEMTECH_AUTO_RECALL") == "0":
+    if not store.turns(project) or os.environ.get("MEMTECH_AUTO_RECALL") == "0":
         return
 
     import httpx
@@ -77,7 +91,7 @@ def hook() -> None:
     from memtech.memory import recall
 
     try:
-        probs = asyncio.run(asyncio.wait_for(recall.score(prompt, turns), HOOK_BUDGET))
+        context, n = asyncio.run(asyncio.wait_for(_context(project, prompt), HOOK_BUDGET))
     except recall.NoKey as e:
         _say(str(e))
         return
@@ -87,7 +101,6 @@ def hook() -> None:
     except (httpx.HTTPError, json.JSONDecodeError, KeyError) as e:
         _say(f"recall failed ({type(e).__name__}: {e}); the recall tool works")
         return
-    context, n = recall.render(recall.ranked(turns, probs))
     if n:
         out = {"hookEventName": "UserPromptSubmit", "additionalContext": context}
         msg = f"memtech: recalled {n} entries from earlier sessions"
@@ -101,13 +114,23 @@ def main() -> None:
     sub.add_parser("hook", help="handle a Claude Code hook event read from stdin")
     rec = sub.add_parser("recall", help="recall for a question in the current project")
     rec.add_argument("query")
+    bld = sub.add_parser("build", help="bring a project's memory graph up to date")
+    bld.add_argument("project", help="the project's directory name under ~/.memtech/projects")
     args = parser.parse_args()
     store.private()
     if args.cmd == "serve":
         serve()
     elif args.cmd == "hook":
         hook()
+    elif args.cmd == "build":
+        from memtech.memory import graph
+
+        print(f"{asyncio.run(graph.build(args.project))} blocks written")
     else:
         project = store.project_of(_project())
         store.sync(store.TRANSCRIPTS / project)
         print(asyncio.run(_recall(project, args.query)))
+
+
+if __name__ == "__main__":
+    main()
