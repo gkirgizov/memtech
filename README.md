@@ -1,8 +1,8 @@
 <h1 align="center">memtech</h1>
 
 <p align="center">
-  <b>Agent memory that decides what matters when you ask, not when you store.</b><br>
-  Nobody knows in advance what will matter later. So it doesn't guess.
+  <b>Agent memory that decides what matters when you recall, not when you store.</b><br>
+  Nobody knows in advance what will matter later. So it doesn't guess with similarity heuristic.
 </p>
 
 <p align="center">
@@ -15,7 +15,7 @@
   <img alt="Two timelines. Most memory decides while storing: it keeps what looks important before any question exists, so the detail needed later is not there when the question arrives. memtech keeps every message as written and decides when the question arrives, so the detail is found." src="docs/img/idea-light.svg">
 </picture>
 
-Most agent memory extracts, summarizes and indexes each message as it arrives, before anyone has asked a question. That works when the task is narrow enough to predict the questions. memtech keeps every message as written, and when a question comes, a small model checks each one against it.
+Most agent memory extracts, summarizes and indexes each message as it arrives, before anyone has asked a question. That works when the task is narrow enough to predict the relevant contexts. memtech keeps every message as written, and when a question comes, a small decision model retrieves contextually relevant data.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/omnimemeval-dark.svg">
@@ -55,11 +55,9 @@ We tested deciding early too: a model that predicts at storage time what will be
 
 ## What it costs
 
-- **The work moves to the question.** Each lookup reads the history, so cost grows with it: 8 cents at ten million tokens when it reads everything. The plugin's notes cut that to a fraction, and keep the decision at the question.
+- **The work moves to the recall stage.** Each lookup reads the history graph, so cost grows with it: 8 cents at ten million tokens when it reads everything. The plugin's notes cut that to a fraction, and keep the decision at the question.
 - **Some things are worth preparing.** Standing instructions ("always use metric") and totals over many scattered facts did better in our tests with some work at storage time. The plugin does neither yet.
-- **It loses track of order.** "Which came first?" is the question it misses most: 34 out of 100 on BEAM.
 - **Your messages go to hosted models.** Lookups run on TypeSafe's Jev through OpenRouter, and the notes are written by Gemini Flash-Lite there. The open model we tried in place of Jev did worse than keyword search.
-- **The plugin is new.** It works end to end in real sessions. Its answers have not been benchmarked the way the core has.
 
 ## What's next
 
@@ -73,8 +71,6 @@ On a ten-million-token conversation it answered as well as reading everything, a
 - [The leaderboard](docs/leaderboard.md): every result next to published systems, with the conditions of each.
 - [The journal](JOURNAL.md): the reasoning behind each step, newest first.
 - [The memory graph, part by part](docs/components.md): each piece and the run that measured it.
-- The field: [rival systems](docs/rival-systems.md), [how memories get inspected](docs/memory-inspection.md), [the market](docs/memory-market.md).
-- [Where the project started](00-background-native-memory.md): memory learned inside the model itself, and [the test harness planned for it](docs/foundation-plan.md).
 
 <details>
 <summary><b>Run the research yourself</b></summary>
