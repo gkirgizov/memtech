@@ -1,5 +1,7 @@
 # Memory benchmarks from Claude Code projects
 
+**Withdrawn (2026-12-07).** The question sets this tool wrote failed review: scenarios the projects never had, referents the questions never name, "no information" questions whose answer is in the history. They are deleted, and no result in this repository rests on them.
+
 Real multi-session work as a memory benchmark: a project's transcripts under `~/.claude/projects/<slug>/` become a history, typed facts are extracted from it, questions of six of BEAM's abilities are synthesized from the facts with their evidence turns, each question is checked against the turns it cites, and a review sheet lets the person who lived the sessions strike what is wrong. Everything stays under `data/claude/` (git-ignored); transcripts never enter the repository.
 
 ```

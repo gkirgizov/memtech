@@ -1,6 +1,6 @@
 # 07 — Decision-model memory: summary
 
-A long-term memory for LLM agents whose retrieval step is a decision model: one call asks whether each of many stored items holds what a question needs, and gets calibrated probabilities back. This report sums up eight days of experiments (2026-09-26 to 10-03, $45 of API spend) on three public benchmarks and one real Claude Code project, negative results included, and a run against 17 other systems in a shared harness (2026-12-06). The details are in reports 01–06, the reasoning in `JOURNAL.md`, and every number with its conditions in `docs/leaderboard.md`.
+A long-term memory for LLM agents whose retrieval step is a decision model: one call asks whether each of many stored items holds what a question needs, and gets calibrated probabilities back. This report sums up eight days of experiments (2026-09-26 to 10-03, $45 of API spend) on three public benchmarks, negative results included, and a run against 17 other systems in a shared harness (2026-12-06). The details are in reports 01–06, the reasoning in `JOURNAL.md`, and every number with its conditions in `docs/leaderboard.md`.
 
 ## The idea
 
@@ -41,11 +41,7 @@ The abstention gate is a dial, not a fix. It costs temporal questions 0.175 on B
 
 ## Where it breaks
 
-On a real Claude Code project (14 sessions, 956 turns of code and pasted output, 35 questions) the graph scores 0.548 against the flat filter's 0.688 (−0.14, interval −0.29 to +0.01). The losses trace to constants that encode BEAM's geometry. A BEAM message is about 250 characters, its sessions are of similar size, and its facts sit in user messages. A real turn is ten times longer with a tenfold spread, one session held 38% of the history, and facts often live in the assistant's replies, which the filter never reads. So 150-character openings stop representing their turns, a large session costs more to open than its share of the budget, and long threads are judged through a window of 9% of their text.
-
-The plan was units that do not depend on the corpus: segments of bounded size instead of turns, budgets in probability mass instead of bytes, and the learned parts refit on each corpus's own labels. Judge errors, facts restated across many turns, and questions the verifier could not check were as large as the effects, so that dataset was deleted.
-
-A cleaner benchmark (2026-12-06) changed the picture. It has question sets from five Claude Code projects and a judge that must quote the span of context it relies on. The gap was mostly the item, not the geometry: scored with its reply, a turn shows the filter the facts it missed, and flat's evidence coverage on the ARC history rose from 0.29 to 0.64. Bounded segments lost to whole exchanges on four of five projects. The graph's remaining losses traced to three BEAM-set constants: budgets that buy BEAM-sized messages, a multi-day session dated by its first day, and blocks opened by probability per token. With those fixed, on 57 questions about a 335-turn project, the graph answers as well as flat (0.754 against 0.765, interval −0.10 to +0.08) while reading 52k filter tokens instead of 228k. It still misses facts buried deep in long replies.
+We have no valid measurement on coding sessions. Two rounds of question sets written from the user's own Claude Code projects, October's ARC set and December's five-project sets, failed review: scenarios the projects never had, referents the questions never name, "no information" questions whose answer is in the history. Both are deleted and their numbers withdrawn ([06](06-real-transcript-gap.md)). The code changes they prompted leave BEAM-1M and LoCoMo contexts unchanged, so the external results stand.
 
 ## Cost
 
@@ -57,8 +53,7 @@ In OmniMemEval, MemTensor's shared harness, every system gets the same answerer 
 
 ## Open
 
-- The graph in the plugin: flat below a few hundred thousand tokens of history, the graph above, built as sessions end. First, facts deep inside long replies (the graph's remaining loss on real data) and a BEAM check of opening blocks by probability.
-- More large real projects. Only one local project is big enough for the graph to matter, and 57 questions on it cannot rank two arms within 0.1.
+- The graph in the plugin, for long histories. First a check on an external benchmark of assistant chats: BEAM, read as the plugin reads, each prompt with its reply.
 - A utility model for the context. Calibrated probabilities alone let short messages crowd it.
 - Scale: on one BEAM-10M conversation the graph matched the flat filter (0.67 against 0.66 over two passes, 20 questions) at 0.04× the filter tokens. Twenty questions cannot rank the two. All ten conversations, in OmniMemEval's harness, are next.
 - A self-hosted filter, so the memory does not depend on one API.
