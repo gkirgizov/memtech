@@ -1,6 +1,6 @@
 [project]
 name = "memtech"
-version = "0.1.0"
+version = "0.2.1"
 description = "Benchmark infrastructure and baselines for in-loop learned LLM memory (memtech R&D program)"
 requires-python = ">=3.11"
 dependencies = [
