@@ -32,7 +32,7 @@ claude plugin install memtech --marketplace gkirgizov/memtech
 
 Claude now remembers your earlier sessions in each project. Your first message in a new session arrives with the past exchanges that matter for it, and Claude can look up more whenever it needs to.
 
-It needs [uv](https://docs.astral.sh/uv/) and an [OpenRouter key](https://openrouter.ai/keys) in `OPENROUTER_API_KEY`. A lookup costs about 4 cents per thousand stored exchanges. Sessions are kept in `~/.memtech`. Delete the folder to forget everything.
+It needs [uv](https://docs.astral.sh/uv/) and an [OpenRouter key](https://openrouter.ai/keys) in `OPENROUTER_API_KEY`. A lookup costs about 3 cents per thousand stored exchanges. Past about a hundred exchanges, the plugin also writes short notes on your sessions in the background and looks things up through them: a quarter of the cost at 335 exchanges, less as the history grows. Sessions and notes are kept in `~/.memtech`. Delete the folder to forget everything.
 
 <details>
 <summary>Options</summary>
@@ -55,17 +55,17 @@ We tested deciding early too: a model that predicts at storage time what will be
 
 ## What it costs
 
-- **The work moves to the question.** Each lookup reads the history, so time and cost grow with it: 18 seconds and 8 cents at ten million tokens.
+- **The work moves to the question.** Each lookup reads the history, so cost grows with it: 8 cents at ten million tokens when it reads everything. The plugin's notes cut that to a fraction, and keep the decision at the question.
 - **Some things are worth preparing.** Standing instructions ("always use metric") and totals over many scattered facts did better in our tests with some work at storage time. The plugin does neither yet.
 - **It loses track of order.** "Which came first?" is the question it misses most: 34 out of 100 on BEAM.
-- **Your messages go to a hosted model.** Lookups run on TypeSafe's Jev through OpenRouter. The open model we tried in its place did worse than keyword search.
+- **Your messages go to hosted models.** Lookups run on TypeSafe's Jev through OpenRouter, and the notes are written by Gemini Flash-Lite there. The open model we tried in place of Jev did worse than keyword search.
 - **The plugin is new.** It works end to end in real sessions. Its answers have not been benchmarked the way the core has.
 
 ## What's next
 
-Deciding late does not have to mean reading everything. Because every message is kept as written, an index can be built over the messages at any time, and rebuilt or thrown away without losing anything. Our prototype, the memory graph, groups messages by session and topic so a lookup can skip most of the history. Relevance is still judged only when the question comes.
+Deciding late does not have to mean reading everything. Every message is kept as written, so an index can be built over the messages at any time, and rebuilt or thrown away without losing anything. The memory graph groups messages by session and topic, so a lookup can skip most of the history. Relevance is still judged only when the question comes.
 
-On a ten-million-token conversation it answered as well as reading everything, in 2 seconds instead of 18 and at a twentieth of the cost. On a real coding project of 335 exchanges it also answers as well as reading everything, from a quarter of the tokens. It is not in the plugin yet: that is one project and 57 questions, and it still misses facts buried deep in long replies.
+On a ten-million-token conversation it answered as well as reading everything, at a twentieth of the cost. On a real coding project of 335 exchanges it answers as well as reading everything, from a quarter of the tokens. The plugin now switches to it once a project's history is long enough to pay. That rests on one real project and 57 questions, and it still misses facts buried deep in long replies.
 
 ## Go deeper
 

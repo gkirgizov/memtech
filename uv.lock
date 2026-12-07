@@ -1543,6 +1543,9 @@ default-groups = ["dev", "dmm"]
 dependencies = [
     { name = "httpx" },
     { name = "mcp" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "rank-bm25" },
 ]
 
 [package.dev-dependencies]
@@ -1589,6 +1592,8 @@ train = [
 requires-dist = [
     { name = "httpx", specifier = ">=0.27" },
     { name = "mcp", specifier = ">=1.2,<2" },
+    { name = "numpy", specifier = ">=1.26" },
+    { name = "rank-bm25", specifier = ">=0.2" },
 ]
 
 [package.metadata.requires-dev]

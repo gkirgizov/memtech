@@ -1,7 +1,7 @@
 {
   "name": "memtech",
-  "version": "0.1.0",
-  "description": "Memory across Claude Code sessions in a project. A decision model judges every exchange from earlier sessions against the request: the first prompt of a session gets what bears on it, and a recall tool serves the rest. Each recall sends the project's stored exchanges to TypeSafe's Jev through OpenRouter.",
+  "version": "0.2.0",
+  "description": "Memory across Claude Code sessions in a project. A decision model judges every exchange from earlier sessions against the request: the first prompt of a session gets what bears on it, and a recall tool serves the rest. Past about a hundred exchanges, it also writes dated notes on the sessions in the background and recalls through them, reading a fraction of the history. Recalls send the project's stored exchanges to TypeSafe's Jev through OpenRouter, and the notes are written by Gemini Flash-Lite through OpenRouter.",
   "author": {
     "name": "Grigorii Kirgizov",
     "url": "https://github.com/gkirgizov"
@@ -18,7 +18,7 @@
     "openrouter_api_key": {
       "type": "string",
       "title": "OpenRouter API key",
-      "description": "Pays for the relevance filter, which receives this project's stored exchanges on each recall. Leave empty to use OPENROUTER_API_KEY from the environment.",
+      "description": "Pays for the relevance filter, which receives this project's stored exchanges on each recall, and, in larger projects, for the notes written on them. Leave empty to use OPENROUTER_API_KEY from the environment.",
       "sensitive": true,
       "required": false
     }
