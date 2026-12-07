@@ -15,6 +15,7 @@ import dataclasses
 import math
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from memtech.dmm import data, ledger
 
@@ -57,6 +58,7 @@ class SoftConfig:
     remaining_eps: float = 0.5
     thread_share: float = 0.5  # most of the context budget threads may take (1.0 = no cap)
     block_per_cost: bool = True  # open blocks by P per token; False: by P, for uneven block sizes
+    screen_path: Path | None = None  # the session screen's weights, where results/dmm is absent
 
 
 REF_MESSAGE_TOKENS = 197  # the costliest messages the read path was benchmarked on (BEAM-1M)
@@ -142,7 +144,7 @@ async def recall(g: Graph, q: data.Question, scorer: walk.Scorer, cfg: SoftConfi
                 if not res.p_session:
                     res.p_session = await scorer.score(g, q, "session", ss)
                     res.tokens += walk.est_tokens(g, "session", ss)
-                model = (
+                model = cfg.screen_path or (
                     walk.screen.MODEL
                     if cfg.session_gran == "shead"
                     else walk.RESULTS / f"screen-{cfg.session_gran}-lf0.0.json"
@@ -263,10 +265,10 @@ def assemble(g: Graph, q: data.Question, res: walk.Result, cfg: SoftConfig) -> N
     used = 0
     flagged = [m for m, v in rule_p.items() if v >= cfg.rules_tau]
     for m in sorted(flagged, key=lambda m: -rule_p[m]):
-        if used + len(g.item[m]) > cfg.rules_chars:
+        if used + len(walk.rule_text(g, m)) > cfg.rules_chars:
             break
         res.rules_shown.append(m)
-        used += len(g.item[m])
+        used += len(walk.rule_text(g, m))
     by_id = {t.id: t for t in q.turns}
     qid_of = {g.ids[n]: t.id for n, t in ((g.index[walk.canon(t.id)], t) for t in q.turns)}
     # ordered by expected evidence, not per char: evidence messages run longer than average, and

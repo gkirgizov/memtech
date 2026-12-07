@@ -418,6 +418,12 @@ def assemble(g: Graph, q: data.Question, res: Result, cfg: Config) -> None:
     res.messages_shown = [g.index[canon(i)] for i in chosen]
 
 
+def rule_text(g: Graph, m: int) -> str:
+    """What the user wrote: a framed item also carries the reply and the filter's question."""
+    p = g.payload.get(m)
+    return p.text if isinstance(p, Message) and p.framed else g.item[m]
+
+
 def thread_text(g: Graph, t: int) -> str:
     th = g.payload[t]
     assert isinstance(th, Thread)
@@ -432,7 +438,7 @@ def context_text(g: Graph, q: data.Question, res: Result) -> str:
     qid_of = {canon(t.id): t.id for t in q.turns}
     parts = []
     if res.rules_shown:
-        rules = "\n".join(f"- ({g.date[m]}) {g.item[m]}" for m in res.rules_shown)
+        rules = "\n".join(f"- ({g.date[m]}) {rule_text(g, m)}" for m in res.rules_shown)
         parts.append(f"### Standing instructions from the user\n{rules}\n")
     if res.threads_shown:
         shown = "\n\n".join(thread_text(g, t) for t in res.threads_shown)
