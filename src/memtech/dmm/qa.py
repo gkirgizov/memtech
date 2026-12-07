@@ -37,7 +37,8 @@ REPLY_CAP = 2000  # assistant replies average 1.7k chars and carry little of the
 def _session_block(date: str, msgs: Sequence[tuple[str, str]]) -> str:
     out = []
     for text, reply in msgs:
-        out.append({"role": "user", "content": text})
+        if text:
+            out.append({"role": "user", "content": text})
         if reply:
             out.append({"role": "assistant", "content": reply})
     return f"\n### Session Date: {date}\nSession Content:\n{json.dumps(out)}\n"
@@ -63,7 +64,7 @@ def context(
     chosen, used = [], 0
     for i in ranked_ids:
         t = by_id[i]
-        if not shown[i][0]:
+        if not shown[i][0] and not shown[i][1]:
             continue
         cost = len(shown[i][0]) + len(shown[i][1]) + 40
         if used + cost > budget:
@@ -73,9 +74,9 @@ def context(
         chosen.append(t)
         used += cost
     order = {sid: n for n, sid in enumerate(dict.fromkeys(t.session_id for t in q.turns))}
-    groups: dict[str, list[data.Item]] = defaultdict(list)
+    groups: dict[tuple, list[data.Item]] = defaultdict(list)
     for t in sorted(chosen, key=lambda t: (order[t.session_id], int(t.id.rsplit("_", 1)[1]))):
-        groups[t.session_id].append(t)
+        groups[(t.session_id, t.date)].append(t)  # a working session spans days; date each one
     blocks = [_session_block(ts[0].date, [shown[t.id] for t in ts]) for ts in groups.values()]
     return "".join(blocks), [t.id for t in chosen]
 

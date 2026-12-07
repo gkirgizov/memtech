@@ -38,6 +38,7 @@ class Item:
     text: str
     date: str
     reply: str = ""  # the assistant message that answered this user turn
+    framed: str = ""  # the filter's whole item, when the loader writes it (exchanges, pieces)
 
     @property
     def gold(self) -> bool:

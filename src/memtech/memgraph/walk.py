@@ -24,7 +24,7 @@ from memtech.dmm.need import canon
 from memtech.dmm.run import RESULTS, load_rows
 from memtech.dmm.tree import GIST_RELEVANCE, labelled
 
-from .store import Graph, Thread
+from .store import Graph, Message, Thread
 
 LEVELS = ("message", "block", "session", "thread", "theme")
 BLOCK_LABEL = "The openings of consecutive messages the user sent"
@@ -47,6 +47,9 @@ class Scorer(Protocol):
 def wrap(g: Graph, level: str, node: int) -> str:
     """The filter question for one index node, identical to the earlier runs' item texts."""
     text, date = g.item[node], g.date[node]
+    m = g.payload.get(node)
+    if level == "message" and isinstance(m, Message) and m.framed:
+        return text
     if level == "message":
         return f"{item_block(data.Item(g.ids[node], '', text, date))}\n\n{RELEVANCE}"
     if level == "session":
@@ -250,6 +253,7 @@ class Result:
     tokens: int = 0
     empty: bool = False
     widened: bool = False
+    flat: bool = False  # the history cost less to read whole than to walk
 
     @property
     def ranked(self) -> list[int]:

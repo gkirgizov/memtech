@@ -53,14 +53,15 @@ def build(
     for t in q.turns:
         by_session[canon(t.session_id)].append(t)
     for sid, ts in by_session.items():
-        s = g.add(sid, "session", "\n".join(f"- {t.text[:SESSION_HEAD]}" for t in ts), ts[0].date)
+        heads = "\n".join(f"- {(t.text or t.reply)[:SESSION_HEAD]}" for t in ts)
+        s = g.add(sid, "session", heads, ts[0].date)
         for pos, t in enumerate(ts):
             m = g.add(
                 canon(t.id),
                 "message",
-                t.text,
+                t.framed or t.text,
                 t.date,
-                Message(t.text, t.reply, t.date, sid, pos),
+                Message(t.text, t.reply, t.date, sid, pos, framed=bool(t.framed)),
             )
             g.flags.setdefault("_session", {})[m] = float(s)
     for item, ids in blocks(q):
@@ -116,7 +117,7 @@ def build(
 
 
 def _texts(q: data.Question, ids: list[str]) -> list[str]:
-    by_id = {t.id: t.text for t in q.turns}
+    by_id = {t.id: t.text or t.reply for t in q.turns}
     return [by_id[i] for i in ids]
 
 

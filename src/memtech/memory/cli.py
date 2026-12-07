@@ -30,7 +30,7 @@ async def _recall(project: str, query: str) -> str:
     turns = store.turns(project)
     if not turns:
         return "No earlier session of this project is stored yet."
-    context, _ = recall.render(await recall.score(query, turns))
+    context, _ = recall.render(recall.ranked(turns, await recall.score(query, turns)))
     return context or "Nothing from earlier sessions in this project bears on this."
 
 
@@ -77,7 +77,7 @@ def hook() -> None:
     from memtech.memory import recall
 
     try:
-        hits = asyncio.run(asyncio.wait_for(recall.score(prompt, turns), HOOK_BUDGET))
+        probs = asyncio.run(asyncio.wait_for(recall.score(prompt, turns), HOOK_BUDGET))
     except recall.NoKey as e:
         _say(str(e))
         return
@@ -87,7 +87,7 @@ def hook() -> None:
     except (httpx.HTTPError, json.JSONDecodeError, KeyError) as e:
         _say(f"recall failed ({type(e).__name__}: {e}); the recall tool works")
         return
-    context, n = recall.render(hits)
+    context, n = recall.render(recall.ranked(turns, probs))
     if n:
         out = {"hookEventName": "UserPromptSubmit", "additionalContext": context}
         msg = f"memtech: recalled {n} entries from earlier sessions"

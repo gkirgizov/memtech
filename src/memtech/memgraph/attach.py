@@ -89,12 +89,16 @@ def _lexical_candidates(threads: dict[str, list[dict]], query: str, k: int) -> l
 
 def _writer_view(msgs: list[data.Item]) -> str:
     return "\n".join(
-        f"User: {t.text[:2000]}\nAssistant: {t.reply[: ledger.REPLY_HEAD]}" for t in msgs
+        f"User: {t.text[:2000]}\nAssistant: {t.reply[: ledger.REPLY_HEAD]}"
+        if t.text
+        else f"Assistant: {t.reply[:2000]}"
+        for t in msgs
     )
 
 
 def _heads(msgs: list[data.Item]) -> str:
-    return labelled(BLOCK_LABEL, msgs[0].date, "\n".join(f"- {t.text[:HEAD]}" for t in msgs))
+    heads = "\n".join(f"- {(t.text or t.reply)[:HEAD]}" for t in msgs)
+    return labelled(BLOCK_LABEL, msgs[0].date, heads)
 
 
 def _listing(threads: dict[str, list[dict]], titles: Sequence[str], facts: int) -> str:

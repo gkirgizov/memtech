@@ -42,6 +42,8 @@ CONFIGS: dict[str, walk.Config | soft.SoftConfig | None] = {
     "all-themes5": walk.Config(theme_k=5),
     "soft": soft.SoftConfig(),
     "soft-raw": soft.SoftConfig(calibrated=False),
+    "soft-raw-90k": soft.SoftConfig(calibrated=False, scan_budget=90000),  # long exchanges
+    "soft-raw-blocks-by-p": soft.SoftConfig(calibrated=False, block_per_cost=False),
     "soft-cal-context": soft.SoftConfig(calibrated_context=True),
     "soft-raw-openings": soft.SoftConfig(calibrated=False, session_gran="shead"),
     "soft-raw-budget": soft.SoftConfig(calibrated=False, adaptive=None),

@@ -6,6 +6,7 @@ import asyncio
 import os
 from dataclasses import dataclass
 from datetime import date
+from pathlib import Path
 
 import httpx
 
@@ -52,17 +53,23 @@ def _exchange(t: Turn) -> str:
 
 
 async def score(
-    query: str, turns: list[Turn], transport: httpx.AsyncBaseTransport | None = None
-) -> list[Hit]:
-    today = date.today().isoformat()
-    state = query_block(data.Question("recall", "", query, "", today, (), (), ()))
-    texts = [_exchange(t) for t in turns]
-    probs = [0.0] * len(turns)
+    query: str,
+    turns: list[Turn],
+    transport: httpx.AsyncBaseTransport | None = None,
+    today: str | None = None,
+    cache_path: Path | None = None,
+    items: list[str] | None = None,
+) -> list[float]:
+    """P(relevant) per turn, or per item text when `items` stands in for the turns' exchanges."""
+    asked = today or date.today().isoformat()
+    state = query_block(data.Question("recall", "", query, "", asked, (), (), ()))
+    texts = items if items is not None else [_exchange(t) for t in turns]
+    probs = [0.0] * len(texts)
     client = SystemOne(
         "https://openrouter.ai/api",
         MODEL,
         _key_env(),
-        cache_path=store.HOME / "cache.sqlite",
+        cache_path=cache_path or store.HOME / "cache.sqlite",
         concurrency=16,
         transport=transport,
     )
@@ -77,8 +84,11 @@ async def score(
         await asyncio.gather(*(judge(c) for c in _chunks(texts, 256, 100_000)))
     finally:
         await client.aclose()
-    hits = [Hit(t, p) for t, p in zip(turns, probs, strict=True)]
-    return sorted(hits, key=lambda h: -h.p)
+    return probs
+
+
+def ranked(turns: list[Turn], probs: list[float]) -> list[Hit]:
+    return sorted((Hit(t, p) for t, p in zip(turns, probs, strict=True)), key=lambda h: -h.p)
 
 
 def _clip(text: str) -> str:

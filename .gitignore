@@ -61,3 +61,6 @@ results/dmm/ledger2old-*
 results/dmm/rules2-*
 results/dmm/*-graph-*.jsonl
 results/dmm/graph-stats-*.json
+# Real Claude Code projects: anything built from them quotes private transcripts or names them
+results/dmm/claude/
+results/dmm/*claude:*
