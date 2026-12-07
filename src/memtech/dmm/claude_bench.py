@@ -107,6 +107,19 @@ async def _contexts(variant: str, arm: str) -> Path:
     gate = asyncio.Semaphore(4)
 
     async def one(q: dict) -> dict:
+        if arm == "plugin-graph":  # the plugin's graph over its store under MEMTECH_HOME
+            from memtech.memory import graph
+
+            async with gate:
+                context, _, res = await graph.walk_read(d["project"], q["question"], q["date"])
+            return {
+                **{k: q[k] for k in ("qid", "ability", "question", "answer", "date", "rubric")},
+                "context": context,
+                "context_chars": len(context),
+                "filter_tokens": res.tokens,
+                "evidence_in_context": None,
+                "best_p": max(res.p_message.values(), default=0.0),
+            }
         async with gate:
             probs = await recall.score(
                 q["question"], turns, today=q["date"], cache_path=CACHE, items=items
@@ -174,16 +187,25 @@ def quoted(quote: str, context: str) -> bool:
     return sum(r in c for r in runs) >= 0.7 * len(runs)
 
 
-async def _judge(variant: str, arm: str) -> Path:
+def _judge_client(via: str) -> httpx.AsyncClient:
+    """Prime Inference through the `prime login` the QA harness uses, or OpenRouter."""
+    if via == "openrouter":
+        base, headers = "https://openrouter.ai/api/v1", {}
+        key = os.environ["OPENROUTER_API"]
+    else:
+        from verifiers.v1.configs.client import EvalClientConfig, resolve_api_key
+
+        cfg = EvalClientConfig()
+        base, headers, key = cfg.base_url, dict(cfg.headers), resolve_api_key(cfg)
+    headers["Authorization"] = f"Bearer {key}"
+    return httpx.AsyncClient(base_url=base, headers=headers, timeout=120)
+
+
+async def _judge(variant: str, arm: str, via: str = "prime") -> Path:
     path = RESULTS / f"{short(variant)}-{arm}.jsonl"
     rows = [json.loads(line) for line in path.open()]
-    key = os.environ["OPENROUTER_API"]
     gate = asyncio.Semaphore(8)
-    async with httpx.AsyncClient(
-        base_url="https://openrouter.ai/api/v1",
-        headers={"Authorization": f"Bearer {key}"},
-        timeout=120,
-    ) as http:
+    async with _judge_client(via) as http:
 
         async def one(r: dict) -> None:
             if r["ability"] == "abstention" or not r["context"]:
@@ -326,8 +348,11 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("cmd", choices=["contexts", "adopt", "judge", "rescore", "qa", "report"])
     ap.add_argument("variants", nargs="+")
-    ap.add_argument("--arm", default="exchange", help="exchange | segment, or any adopted arm")
+    ap.add_argument(
+        "--arm", default="exchange", help="exchange | segment | plugin-graph, or any adopted arm"
+    )
     ap.add_argument("--rows", type=Path, help="adopt: the QA rows to take the contexts from")
+    ap.add_argument("--judge-via", default="prime", choices=["prime", "openrouter"])
     ap.add_argument("--arms", nargs="+", default=["exchange", "segment"])
     a = ap.parse_args()
     for v in a.variants:
@@ -336,7 +361,7 @@ def main() -> None:
         elif a.cmd == "adopt":
             print(adopt(v, a.arm, a.rows))
         elif a.cmd == "judge":
-            print(asyncio.run(_judge(v, a.arm)))
+            print(asyncio.run(_judge(v, a.arm, a.judge_via)))
         elif a.cmd == "rescore":
             print(rescore(v, a.arm))
         elif a.cmd == "qa":
