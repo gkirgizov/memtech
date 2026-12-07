@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:  # a push run GitHub fails to start cannot be retried
 
 jobs:
   lint:
