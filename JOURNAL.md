@@ -2,6 +2,17 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-12-07 — The plugin's read path on BEAM's assistant chats, sampled
+
+**What.** The plugin's own read path, each prompt scored with its reply, on two held-out BEAM-1M conversations (6 and 7, 40 questions). Its store was built as the plugin builds it, notes and all. The filter and the note writer ran on Prime, whose Jev scores like OpenRouter's (r 0.993 on 55 sampled pairs). Answered and judged twice, against the benchmarked flat filter on the same questions.
+
+**Conclusions.**
+- The plugin's graph holds against reading everything: 0.604 against 0.563 (+0.041 [−0.068, +0.146], better on 14, worse on 11), at a median 56k filter tokens.
+- Four of its five empty contexts are "no information" questions, where empty is right.
+- Forty questions catch a broken path, not a small gap.
+
+**Next.** The 200 held-out questions would narrow the interval, for about $4 on Prime.
+
 ## 2026-12-07 — Our own question sets are withdrawn
 
 **What.** Every question set written from the user's Claude Code projects is deleted: October's ARC set and December's five-project sets. All 57 ARC questions were read. They invent scenarios the project never had ("continue the website redesign"), leave referents unnamed ("the source", "the next session"), ask "no information" questions whose answer is in the history, and garble the stale value in rubric items. A sample of the other sets shows the same faults. The sessions themselves are kept.
