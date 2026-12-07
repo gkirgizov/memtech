@@ -32,7 +32,7 @@ claude plugin install memtech --marketplace gkirgizov/memtech
 
 Claude now remembers your earlier sessions in each project. Your first message in a new session arrives with the past exchanges that matter for it, and Claude can look up more whenever it needs to.
 
-It needs [uv](https://docs.astral.sh/uv/) and an [OpenRouter key](https://openrouter.ai/keys) in `OPENROUTER_API_KEY`. A lookup costs about 3 cents per thousand stored exchanges. Past about a hundred exchanges, the plugin also writes short notes on your sessions in the background and looks things up through them: a quarter of the cost at 335 exchanges, less as the history grows. Sessions and notes are kept in `~/.memtech`. Delete the folder to forget everything.
+It needs [uv](https://docs.astral.sh/uv/) and an [OpenRouter key](https://openrouter.ai/keys) in `OPENROUTER_API_KEY`. A lookup costs about 3 cents per thousand stored exchanges. Past about a hundred exchanges, the plugin also writes short notes on your sessions in the background and looks things up through them: a fifth of the cost at 335 exchanges, less as the history grows. Sessions and notes are kept in `~/.memtech`. Delete the folder to forget everything.
 
 <details>
 <summary>Options</summary>
@@ -65,7 +65,7 @@ We tested deciding early too: a model that predicts at storage time what will be
 
 Deciding late does not have to mean reading everything. Every message is kept as written, so an index can be built over the messages at any time, and rebuilt or thrown away without losing anything. The memory graph groups messages by session and topic, so a lookup can skip most of the history. Relevance is still judged only when the question comes.
 
-On a ten-million-token conversation it answered as well as reading everything, at a twentieth of the cost. On a real coding project of 335 exchanges it answers as well as reading everything, from a quarter of the tokens. The plugin now switches to it once a project's history is long enough to pay. That rests on one real project and 57 questions, and it still misses facts buried deep in long replies.
+On a ten-million-token conversation it answered as well as reading everything, at a twentieth of the cost. On a real coding project of 335 exchanges it answers almost as well as reading everything, from a fifth of the tokens. The plugin now switches to it once a project's history is long enough to pay. That rests on one real project and 57 questions. What it misses is a result whose prompt said little, like "continue".
 
 ## Go deeper
 

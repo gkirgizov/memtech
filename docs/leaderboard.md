@@ -137,7 +137,7 @@ Context sufficiency: the share of what a correct answer needs that the 16k conte
 
 Over the five projects' first question sets, whole exchanges hold the answer in 0.800 of cases and pieces in 0.676 (105 questions). A history is read whole when that costs no more than the walk's budget, about 65k tokens or 95 exchanges with these items.
 
-End to end on ARC (57 questions, gpt-6-luna answering, BEAM's gpt-4.1-mini judge, two passes each): flat 0.765, graph 0.754, −0.011 [−0.103, +0.079], at 0.23× the filter tokens. The graph runs `soft-raw-blocks-by-p`, with budgets scaled by message cost. October's run on an earlier, noisier ARC build: graph 0.548 against flat 0.688.
+End to end on ARC (57 questions, gpt-6-luna answering, BEAM's gpt-4.1-mini judge, two passes each): flat 0.765, graph 0.754, −0.011 [−0.103, +0.079], at 0.23× the filter tokens. The graph runs `soft-raw-blocks-by-p`, with budgets scaled by message cost. The plugin's own graph, built from its store as sessions end: 0.724, −0.042 [−0.129, +0.044], at 49k tokens. Four graph runs on this project land 1 to 4 points below flat. October's run on an earlier, noisier ARC build: graph 0.548 against flat 0.688.
 
 ## LoCoMo (10 conversations, 1,986 questions; ours: answerer and judge gpt-4o-mini at temperature 0, Jev-Mem's prompts and scoring code, 16k-character context)
 
