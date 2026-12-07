@@ -44,6 +44,9 @@ CONFIGS: dict[str, walk.Config | soft.SoftConfig | None] = {
     "soft-raw": soft.SoftConfig(calibrated=False),
     "soft-raw-90k": soft.SoftConfig(calibrated=False, scan_budget=90000),  # long exchanges
     "soft-raw-blocks-by-p": soft.SoftConfig(calibrated=False, block_per_cost=False),
+    "soft-raw-per-cost": soft.SoftConfig(
+        calibrated=False, block_per_cost=True
+    ),  # before 2026-12-07
     "soft-cal-context": soft.SoftConfig(calibrated_context=True),
     "soft-raw-openings": soft.SoftConfig(calibrated=False, session_gran="shead"),
     "soft-raw-budget": soft.SoftConfig(calibrated=False, adaptive=None),

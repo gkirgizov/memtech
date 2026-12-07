@@ -57,7 +57,7 @@ class SoftConfig:
     # evidence left unopened falls below `remaining_eps`
     remaining_eps: float = 0.5
     thread_share: float = 0.5  # most of the context budget threads may take (1.0 = no cap)
-    block_per_cost: bool = True  # open blocks by P per token; False: by P, for uneven block sizes
+    block_per_cost: bool = False  # by P, as uneven blocks need; True: P per token (held out: same)
     screen_path: Path | None = None  # the session screen's weights, where results/dmm is absent
 
 

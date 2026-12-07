@@ -41,7 +41,7 @@ The abstention gate is a dial, not a fix. It costs temporal questions 0.175 on B
 
 ## Where it breaks
 
-We have no valid measurement on coding sessions. Two rounds of question sets written from the user's own Claude Code projects, October's ARC set and December's five-project sets, failed review: scenarios the projects never had, referents the questions never name, "no information" questions whose answer is in the history. Both are deleted and their numbers withdrawn ([06](06-real-transcript-gap.md)). The code changes they prompted leave BEAM-1M and LoCoMo contexts unchanged, so the external results stand.
+We have no valid measurement on coding sessions. Two rounds of question sets written from the user's own Claude Code projects, October's ARC set and December's five-project sets, failed review: scenarios the projects never had, referents the questions never name, "no information" questions whose answer is in the history. Both are deleted and their numbers withdrawn ([06](06-real-transcript-gap.md)). The code changes they prompted leave BEAM-1M and LoCoMo contexts unchanged, except blocks opened by probability, which scores the same there. The external results stand.
 
 ## Cost
 

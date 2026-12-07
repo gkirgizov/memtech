@@ -24,6 +24,10 @@ Budget ceiling: $1000. Mid-case plan: $425–635.
 | 2026-10-03 | dmm-g5 | Three levers on the titles ledger: themes regrouped (0.02), theme scores, segment items scored live for c6–c15 (0.64; estimate 0.25) | OpenRouter | typesafe/jev-1.13, gemini-2.5-flash-lite | — | 0.68 | dmm-g5-levers |
 | 2026-10-03 | dmm-g6 | Repairs: majority re-judging (0.15), gate-floor QA on BEAM (Prime 0.4) and LoCoMo adversarial + temporal (≈ 0.35); claude_dataset builds on this project (0.1) | OpenRouter + Prime | gpt-4.1-mini, gpt-6-luna, gpt-4o-mini | — | 1.00 | dmm-g6-repairs |
 | 2026-10-03 | dmm-g7 | Repairs 3–5 QA on Prime (dates, lex50, rules2 ≈ 0.55), ARC project: dataset build (0.35), titles writer + flat scan + session items + graph rows (≈ 0.5), QA both arms (0.25) | OpenRouter + Prime | gpt-4.1-mini, typesafe/jev-1.13, gpt-6-luna | — | 1.65 | dmm-g7-arc |
+| 2026-12-07 | dmm-g10 | The plugin's read path on BEAM-1M conversations 6 and 7: two builds, 40 walks, QA twice for it and flat; Prime's Jev checked against OpenRouter's on 55 pairs | Prime Inference | typesafe-ai/jev, gemini-2.5-flash-lite, gpt-6-luna, gpt-4.1-mini | — | 0.88 | dmm-g10-beam-plugin-sample |
+| 2026-12-07 | dmm-g10 | Plugin graph on ARC: three note builds (reply heads, whole replies, heads again), the plugin's walk on 57 questions three times, six read variants replayed on 45 questions (void: question sets withdrawn) | OpenRouter | typesafe/jev-1.13, gemini-2.5-flash-lite | — | 0.80 | dmm-g10-arc-plugin-graph |
+| 2026-12-07 | dmm-g10 | Sufficiency judging and QA for the plugin arms (57 questions × 3 arms × 2 passes) (void: question sets withdrawn) | Prime Inference | gpt-6-luna, gpt-4.1-mini | — | 1.41 | dmm-g10-arc-plugin-graph |
+| 2026-12-07 | dmm-g10 | Blocks by probability held out: BEAM-1M and LoCoMo replays (0.06), QA on the changed questions (BEAM 99 × 2 arms × 2 passes, LoCoMo 1,635 × 2 arms) | OpenRouter, Prime Inference | typesafe/jev-1.13, gpt-6-luna, gpt-4.1-mini, gpt-4o-mini | — | 2.81 | dmm-g10-blocks-by-p-heldout |
 | 2026-12-06 | dmm-o1 | OmniMemEval: the flat filter as a backend; LongMemEval-S (500) and BEAM-100K (400) answered by gpt-4.1-mini and judged by gpt-4o-mini, LoCoMo ingested and searched; filter calls served from cache (9 live) | OpenRouter | gpt-4.1-mini, gpt-4o-mini-2024-07-18, typesafe/jev-1.13 | — | 1.90 | dmm-o1-omnimemeval |
 | 2026-12-06 | dmm-g9 | Real Claude Code projects: five question sets (gpt-6-luna, checked by gpt-5-mini) and a second ARC set; flat, pieces and graph arms; sufficiency judging; QA twice per arm on ARC | OpenRouter | typesafe/jev-1.13, gpt-6-luna, gpt-5-mini, gpt-4.1-mini, gemini-2.5-flash-lite | — | 3.05 | dmm-g9-claude-real |
 | 2026-12-06 | dmm-g8 | BEAM-10M conversation 1, corrected: the topics item per session, graph rows again, three QA passes ($0.06 of it on Prime) | OpenRouter, Prime | typesafe/jev-1.13, gpt-6-luna, gpt-4.1-mini | — | 0.39 | dmm-g8-beam10m |
@@ -37,7 +41,7 @@ Budget ceiling: $1000. Mid-case plan: $425–635.
 | 2026-09-26 | dmm-d4 | BEAM: Jev flat 100K (all) and 1M (5 conv), session-head and block scans | OpenRouter | typesafe/jev-1.13 | — | 1.10 | dmm-d4-beam-* |
 | 2026-09-26 | dmm-d1 | Kev-0.8B flat pass + supersession probe, local MLX | Mac (M5 Pro) | — | ~1 | 0.00 | dmm-d1-kev08b-flat-s-turn, dmm-d2-kev08b-supersede |
 
-**Running total: $56.33** (OpenRouter Jev figures are token-count estimates at $0.042/M)
+**Running total: $62.23** (OpenRouter Jev figures are token-count estimates at $0.042/M)
 
 ## Projected $/run (P1 gate — fill from measured tokens/sec before any P3 launch)
 

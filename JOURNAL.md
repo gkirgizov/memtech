@@ -2,6 +2,17 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-12-07 — The plugin's read path on BEAM's assistant chats, sampled
+
+**What.** The plugin's own read path, each prompt scored with its reply, on two held-out BEAM-1M conversations (6 and 7, 40 questions). Its store was built as the plugin builds it, notes and all. The filter and the note writer ran on Prime, whose Jev scores like OpenRouter's (r 0.993 on 55 sampled pairs). Answered and judged twice, against the benchmarked flat filter on the same questions.
+
+**Conclusions.**
+- The plugin's graph holds against reading everything: 0.604 against 0.563 (+0.041 [−0.068, +0.146], better on 14, worse on 11), at a median 56k filter tokens.
+- Four of its five empty contexts are "no information" questions, where empty is right.
+- Forty questions catch a broken path, not a small gap.
+
+**Next.** The 200 held-out questions would narrow the interval, for about $4 on Prime.
+
 ## 2026-12-07 — Our own question sets are withdrawn
 
 **What.** Every question set written from the user's Claude Code projects is deleted: October's ARC set and December's five-project sets. All 57 ARC questions were read. They invent scenarios the project never had ("continue the website redesign"), leave referents unnamed ("the source", "the next session"), ask "no information" questions whose answer is in the history, and garble the stale value in rubric items. A sample of the other sets shows the same faults. The sessions themselves are kept.
@@ -12,6 +23,17 @@ What we learnt and what we expect to learn next, newest first. Numbers and table
 - Decisions rest on external benchmarks only: BEAM, LoCoMo and LongMemEval.
 
 **Next.** The plugin's read path on BEAM's assistant chats, each prompt with its reply: flat against the graph, before the graph serves long histories.
+
+## 2026-12-07 — Blocks by probability, held out; the plugin's graph packs as flat does
+
+**What.** Blocks opened by probability, on the BEAM-1M and LoCoMo questions whose context it changes, answered and judged on Prime. And how the plugin's graph fills its context.
+
+**Conclusions.**
+- Opening blocks by probability changes nothing where it was not tuned: +0.007 [−0.033, +0.047] on BEAM-1M's 99 changed questions, −0.005 [−0.016, +0.006] on LoCoMo's 1,635. It is the default now; `soft-raw-per-cost` keeps the old order.
+- The plugin's graph filled its context by its own rule. It dropped the reply of an exchange it also showed as a standing instruction, and skipped a long exchange for shorter, lower-scored ones. It now fills its context from what it read exactly as the flat recall does. A test pins the dropped reply.
+- Replays from cached scores no longer reproduce October's contexts (LoCoMo 614 of 1,986 differ, BEAM-1M 15 of 300): live runs since then added scores. A config is compared against a fresh replay of its baseline, never against old rows.
+- Answering and judging ran on the Prime login. The filter and the note writer stay on OpenRouter.
+
 
 ## 2026-12-06 (late night) — The graph on real coding transcripts
 

@@ -196,3 +196,16 @@ def test_the_plugin_writes_up_a_block_as_the_benchmarked_builder_does(net, tmp_p
     assert [(r["thread"], r["fact"], r["block"]) for r in plugin] == [
         (r["thread"], r["fact"], r["block"]) for r in research
     ]
+
+
+def test_an_exchange_that_sets_a_rule_and_answers_the_question_keeps_its_reply(net):
+    history = _history(60, 3000)
+    history[A][3] = (
+        history[A][3][0],
+        f"{RULE}; also {CODENAME}",
+        "noted, and the code freeze starts on monday",
+    )
+    _store("p", history)
+    asyncio.run(graph.build("p"))
+    context, _ = asyncio.run(graph.read("p", "what is the release codename?", "2026-12-01"))
+    assert "Standing instructions" in context and "code freeze starts on monday" in context

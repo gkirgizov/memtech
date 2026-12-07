@@ -34,7 +34,7 @@ FORMAT = 1  # bump when what the build keeps changes, so stored graphs are rebui
 CONV = "c1"
 WRITER = "google/gemini-2.5-flash-lite"  # the ledger writer the graph was benchmarked with
 SCREEN = Path(__file__).with_name("screen-stopics.json")  # results/dmm/screen-stopics-lf0.0.json
-CONFIG = soft.SoftConfig(calibrated=False, block_per_cost=False, screen_path=SCREEN)
+CONFIG = soft.SoftConfig(calibrated=False, screen_path=SCREEN)
 
 
 def _dir(project: str) -> Path:
@@ -268,7 +268,8 @@ def _topics(g, rows: list[dict]) -> None:
 
 
 def render(g, res: walk.Result, turn_of: dict) -> tuple[str, int]:
-    """Rules and topic notes the walk kept, then its exchanges as the flat recall shows them."""
+    """Rules and topic notes the walk kept, then the exchanges it scored, admitted as the flat
+    recall admits its own: the walk decides what is read, not how the context is packed."""
     if res.empty:
         return "", 0
     parts = []
@@ -279,7 +280,7 @@ def render(g, res: walk.Result, turn_of: dict) -> tuple[str, int]:
         notes = "\n\n".join(walk.thread_text(g, t) for t in res.threads_shown)
         parts.append(f"Dated notes on topics from earlier sessions:\n\n{notes}")
     used = sum(len(p) + 2 for p in parts)
-    hits = [recall.Hit(turn_of[g.ids[m]], res.p_message[m]) for m in res.messages_shown]
+    hits = [recall.Hit(turn_of[g.ids[m]], p) for m, p in res.p_message.items()]
     hits.sort(key=lambda h: -h.p)
     exchanges, n = recall.render(hits, max(0, recall.BUDGET - used))
     shown = len(res.rules_shown) + len(res.threads_shown) + n
@@ -287,6 +288,12 @@ def render(g, res: walk.Result, turn_of: dict) -> tuple[str, int]:
 
 
 async def read(project: str, query: str, today: str | None = None) -> tuple[str, int]:
+    context, n, _ = await walk_read(project, query, today)
+    return context, n
+
+
+async def walk_read(project: str, query: str, today: str | None = None):
+    """-> (context, entries in it, the walk's result)."""
     turns = store.turns(project)
     q, turn_of = question(turns, query, today or date.today().isoformat())
     state = _load(project)
@@ -298,4 +305,4 @@ async def read(project: str, query: str, today: str | None = None) -> tuple[str,
         res = await soft.recall(g, q, walk.Live(client), CONFIG)
     finally:
         await client.aclose()
-    return render(g, res, turn_of)
+    return (*render(g, res, turn_of), res)
