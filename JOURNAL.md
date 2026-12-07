@@ -2,21 +2,27 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
-## 2026-12-07 — Where the graph still loses on coding sessions; blocks by probability, held out
+## 2026-12-07 — Our own question sets are withdrawn
 
-**What.** The plugin's graph, built from its own store as sessions end, end to end on ARC's 57 questions. Its losses to flat were decomposed per question ([the analysis](docs/analyses/loss-arc-plugin-graph.md)), and six repairs were replayed from cached scores. Then blocks opened by probability, on the BEAM-1M and LoCoMo questions whose context it changes, answered and judged on Prime.
+**What.** Every question set written from the user's Claude Code projects is deleted: October's ARC set and December's five-project sets. All 57 ARC questions were read. They invent scenarios the project never had ("continue the website redesign"), leave referents unnamed ("the source", "the next session"), ask "no information" questions whose answer is in the history, and garble the stale value in rubric items. A sample of the other sets shows the same faults. The sessions themselves are kept.
 
 **Conclusions.**
-- The loss is which blocks the walk opens, not how long replies are. Three of the graph's seven ARC losses are real, and in each the evidence's block was never opened. Two of those blocks were judged by prompts like "continue", with the fact a few hundred characters into the reply. The other four losses are a judge miss and three questions where neither arm showed the evidence.
-- Notes written from whole replies did not help: +0.018 [−0.044, +0.083] in QA, and the history folded into 5 topic threads instead of 55. Reverted.
-- The graph packed its context unlike flat. It skipped a long exchange for shorter, lower-scored ones, and it dropped the reply of an exchange it showed as a standing instruction. It now packs as flat does: one more question of 45 with its evidence shown, and no change in QA (−0.009 [−0.061, +0.039]).
-- No cheap repair closes the rest. The keyword feeder's next ten, block notes in the block's text, and twice the blocks each recover at most one question, for 11% to 84% more tokens. More blocks alone recover none: more candidates crowd a 16k context.
-- The plugin's graph scores 0.724 against flat's 0.765 (−0.042 [−0.129, +0.044]), at 49k filter tokens against 228k. Four graph runs on ARC land 1 to 4 points below flat: a small deficit, not parity.
-- Opening blocks by probability changes nothing where it was not tuned: +0.007 [−0.033, +0.047] on BEAM-1M's 99 changed questions, −0.005 [−0.016, +0.006] on LoCoMo's 1,635. It is the default now; `soft-raw-per-cost` keeps the old order.
-- Replays from cached scores no longer reproduce October's contexts (LoCoMo 614 of 1,986 differ, BEAM-1M 15 of 300): live runs since then added scores. A config is compared against a fresh replay of its baseline, never against old rows.
-- Answering and both judges ran on the Prime login. The filter and the note writer stay on OpenRouter.
+- Every number from these sets is void: report 06, the real-project table, and the real-data results in the entries of 2026-10-03 and 2026-12-06.
+- The code they prompted is a no-op on the external benchmarks: BEAM-1M and LoCoMo contexts replay identically before and after it.
+- Decisions rest on external benchmarks only: BEAM, LoCoMo and LongMemEval.
 
-**Next.** A second real project above a hundred exchanges, so the deficit is not one project's. Then a description of each block that says what happened in it: the only lever on the ten evidence messages no cheap repair reaches.
+**Next.** The plugin's read path on BEAM's assistant chats, each prompt with its reply: flat against the graph, before the graph serves long histories.
+
+## 2026-12-07 — Blocks by probability, held out; the plugin's graph packs as flat does
+
+**What.** Blocks opened by probability, on the BEAM-1M and LoCoMo questions whose context it changes, answered and judged on Prime. And how the plugin's graph fills its context.
+
+**Conclusions.**
+- Opening blocks by probability changes nothing where it was not tuned: +0.007 [−0.033, +0.047] on BEAM-1M's 99 changed questions, −0.005 [−0.016, +0.006] on LoCoMo's 1,635. It is the default now; `soft-raw-per-cost` keeps the old order.
+- The plugin's graph filled its context by its own rule. It dropped the reply of an exchange it also showed as a standing instruction, and skipped a long exchange for shorter, lower-scored ones. It now fills its context from what it read exactly as the flat recall does. A test pins the dropped reply.
+- Replays from cached scores no longer reproduce October's contexts (LoCoMo 614 of 1,986 differ, BEAM-1M 15 of 300): live runs since then added scores. A config is compared against a fresh replay of its baseline, never against old rows.
+- Answering and judging ran on the Prime login. The filter and the note writer stay on OpenRouter.
+
 
 ## 2026-12-06 (late night) — The graph on real coding transcripts
 

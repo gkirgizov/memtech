@@ -32,7 +32,7 @@ claude plugin install memtech --marketplace gkirgizov/memtech
 
 Claude now remembers your earlier sessions in each project. Your first message in a new session arrives with the past exchanges that matter for it, and Claude can look up more whenever it needs to.
 
-It needs [uv](https://docs.astral.sh/uv/) and an [OpenRouter key](https://openrouter.ai/keys) in `OPENROUTER_API_KEY`. A lookup costs about 3 cents per thousand stored exchanges. Past about a hundred exchanges, the plugin also writes short notes on your sessions in the background and looks things up through them: a fifth of the cost at 335 exchanges, less as the history grows. Sessions and notes are kept in `~/.memtech`. Delete the folder to forget everything.
+It needs [uv](https://docs.astral.sh/uv/) and an [OpenRouter key](https://openrouter.ai/keys) in `OPENROUTER_API_KEY`. A lookup costs about 3 cents per thousand stored exchanges. Past about a hundred exchanges, the plugin also writes short notes on your sessions in the background and looks things up through them, so a lookup's cost stops growing with the history. Sessions and notes are kept in `~/.memtech`. Delete the folder to forget everything.
 
 <details>
 <summary>Options</summary>
@@ -65,7 +65,7 @@ We tested deciding early too: a model that predicts at storage time what will be
 
 Deciding late does not have to mean reading everything. Every message is kept as written, so an index can be built over the messages at any time, and rebuilt or thrown away without losing anything. The memory graph groups messages by session and topic, so a lookup can skip most of the history. Relevance is still judged only when the question comes.
 
-On a ten-million-token conversation it answered as well as reading everything, at a twentieth of the cost. On a real coding project of 335 exchanges it answers almost as well as reading everything, from a fifth of the tokens. The plugin now switches to it once a project's history is long enough to pay. That rests on one real project and 57 questions. What it misses is a result whose prompt said little, like "continue".
+On a ten-million-token conversation it answered as well as reading everything, at a twentieth of the cost. The plugin now switches to it once a project's history is long enough to pay. It has not been measured on coding sessions yet.
 
 ## Go deeper
 
@@ -92,9 +92,9 @@ uv run datasets sample beam-1m -n 3   # questions with their evidence
 just test                             # CPU tests
 ```
 
-`results/runs.jsonl` records every run's command and commit. `scripts/omnimemeval-memtech.patch` adds this memory to [OmniMemEval](https://github.com/MemTensor/OmniMemEval) (at `f231d8c`) as the `memtech` backend, configured by `MEMTECH_REPO`, `MEMTECH_STATE_DIR` and `MEMTECH_FORMAT` (`lme`, `beam` or `locomo`). `uv run datasets build claude:<slug>` turns one of your own Claude Code projects into a memory benchmark ([`docs/claude-datasets.md`](docs/claude-datasets.md)).
+`results/runs.jsonl` records every run's command and commit. `scripts/omnimemeval-memtech.patch` adds this memory to [OmniMemEval](https://github.com/MemTensor/OmniMemEval) (at `f231d8c`) as the `memtech` backend, configured by `MEMTECH_REPO`, `MEMTECH_STATE_DIR` and `MEMTECH_FORMAT` (`lme`, `beam` or `locomo`).
 
-    src/memtech/dmm/                  filter clients, benchmark loaders, retrieval arms, QA rows, the Claude-project dataset tool
+    src/memtech/dmm/                  filter clients, benchmark loaders, retrieval arms, QA rows
     src/memtech/memory/               the Claude Code plugin: store, recall, MCP server and hooks (manifest in .claude-plugin/)
     src/memtech/memgraph/             the memory graph: store, writer, walk, read path, calibration, evaluation
     environments/                     the QA environment that answers and judges
