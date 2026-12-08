@@ -10,6 +10,13 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/recall-dark.svg">
+    <img alt="An animation. Nine kept messages are drawn as bars. A question is typed: which port did we pick? Each message gets a probability of answering it, and the two that score high show their exact words. Two more questions follow, and other messages answer them." src="docs/img/recall-light.svg">
+  </picture>
+</p>
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/idea-dark.svg">
   <img alt="Two timelines. Most memory decides while storing: it keeps what looks important before any question exists, so the detail needed later is not there when the question arrives. memtech keeps every message as written and decides when the question arrives, so the detail is found." src="docs/img/idea-light.svg">
@@ -96,7 +103,7 @@ just test                             # CPU tests
     environments/                     the QA environment that answers and judges
     configs/  results/                run configs; small committed results and the runs.jsonl registry
     docker/  skypilot/  third_party/  the architecture harness: images, launch specs, zoology and flame
-    scripts/                          the OmniMemEval backend patch and the generators of the two figures above
+    scripts/                          the OmniMemEval backend patch and the generators of the three figures above
     tests/                            CPU only
 
 </details>
