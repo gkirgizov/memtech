@@ -154,6 +154,21 @@ def test_hooks_build_in_the_background_and_recall_flat_until_the_graph_is_comple
     assert started == ["-repo"] and "Release plan" in out["hookSpecificOutput"]["additionalContext"]
 
 
+def test_a_background_build_reaches_a_project_named_as_claude_code_names_them(net, monkeypatch):
+    spawned, built = [], []
+    monkeypatch.setattr(graph.subprocess, "Popen", lambda argv, **_: spawned.append(argv))
+    graph.start_build("-Users-me-dev-app")
+
+    async def build(project):
+        built.append(project)
+        return 0
+
+    monkeypatch.setattr(graph, "build", build)
+    monkeypatch.setattr(sys, "argv", ["memtech-memory", *spawned[0][3:]])
+    cli.main()
+    assert built == ["-Users-me-dev-app"]
+
+
 def test_the_plugin_writes_up_a_block_as_the_benchmarked_builder_does(net, tmp_path, monkeypatch):
     from memtech.dmm import claude_dataset, data
     from memtech.memgraph import attach

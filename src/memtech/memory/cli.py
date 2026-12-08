@@ -3,7 +3,7 @@
 memtech-memory serve                # stdio MCP server with the `recall` tool
 memtech-memory hook < event.json    # UserPromptSubmit and SessionEnd
 memtech-memory recall "question"    # in a project directory
-memtech-memory build <project>      # the memory graph, run in the background by the hooks
+memtech-memory build -- <project>   # the memory graph, run in the background by the hooks
 """
 
 from __future__ import annotations

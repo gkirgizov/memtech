@@ -247,7 +247,7 @@ def start_build(project: str) -> None:
     """A build in its own process, so a hook returns at once; its errors go to graph/log."""
     log = (_dir(project) / "log").open("a")
     subprocess.Popen(
-        [sys.executable, "-m", "memtech.memory.cli", "build", project],
+        [sys.executable, "-m", "memtech.memory.cli", "build", "--", project],  # names begin "-"
         stdin=subprocess.DEVNULL,
         stdout=log,
         stderr=log,
