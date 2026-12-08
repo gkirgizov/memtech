@@ -19,13 +19,21 @@ from memtech.dmm.claude_sessions import AUTOMATED
 from memtech.memory import store
 
 HOOK_BUDGET = 25  # seconds for the first-prompt recall; Claude Code kills the hook at 60
+INLINE = 10_000  # UTF-16 units of hook context Claude Code shows; it moves longer context to a file
+MORE = "To search these sessions for anything else, call the memtech plugin's recall tool."
+INSTRUCTIONS = (
+    "This project's earlier Claude Code sessions are stored: what the user typed and the replies "
+    "they got. When the user refers to earlier work (a decision, its reason, an instruction, a "
+    "result, what was left to do) that the repository does not settle, call `recall` with the "
+    "question before answering, rather than guessing or searching transcript files."
+)
 
 
 def _project() -> Path:
     return Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
 
 
-async def _context(project: str, query: str) -> tuple[str, int]:
+async def _context(project: str, query: str, budget: int) -> tuple[str, int]:
     """The memory graph's walk once reading the whole history costs more and the graph is built;
     the flat filter otherwise, with a build started so the graph catches up."""
     from memtech.memory import graph, recall
@@ -33,25 +41,26 @@ async def _context(project: str, query: str) -> tuple[str, int]:
     turns = store.turns(project)
     if graph.walk_pays(turns):
         if graph.complete(project, turns):
-            return await graph.read(project, query)
+            return await graph.read(project, query, budget=budget)
         graph.start_build(project)
-    return recall.render(recall.ranked(turns, await recall.score(query, turns)))
+    return recall.render(recall.ranked(turns, await recall.score(query, turns)), budget)
 
 
 async def _recall(project: str, query: str) -> str:
+    from memtech.memory import recall
+
     if not store.turns(project):
         return "No earlier session of this project is stored yet."
-    context, _ = await _context(project, query)
+    context, _ = await _context(project, query, recall.BUDGET)
     return context or "Nothing from earlier sessions in this project bears on this."
 
 
-def serve() -> None:
+def app(project: str):
     from mcp.server.fastmcp import FastMCP
 
-    project = store.project_of(_project())
-    app = FastMCP("memtech")
+    server = FastMCP("memtech", instructions=INSTRUCTIONS)
 
-    @app.tool(name="recall")
+    @server.tool(name="recall")
     async def recall_tool(query: str) -> str:
         """Search this project's earlier Claude Code sessions for what the user said and decided.
 
@@ -60,7 +69,11 @@ def serve() -> None:
         """
         return await _recall(project, query)
 
-    app.run()
+    return server
+
+
+def serve() -> None:
+    app(store.project_of(_project())).run()
 
 
 def _say(message: str) -> None:
@@ -90,8 +103,9 @@ def hook() -> None:
 
     from memtech.memory import recall
 
+    budget = INLINE - recall.units(MORE) - 2
     try:
-        context, n = asyncio.run(asyncio.wait_for(_context(project, prompt), HOOK_BUDGET))
+        context, n = asyncio.run(asyncio.wait_for(_context(project, prompt, budget), HOOK_BUDGET))
     except recall.NoKey as e:
         _say(str(e))
         return
@@ -102,7 +116,7 @@ def hook() -> None:
         _say(f"recall failed ({type(e).__name__}: {e}); the recall tool works")
         return
     if n:
-        out = {"hookEventName": "UserPromptSubmit", "additionalContext": context}
+        out = {"hookEventName": "UserPromptSubmit", "additionalContext": f"{context}\n\n{MORE}"}
         msg = f"memtech: recalled {n} entries from earlier sessions"
         print(json.dumps({"hookSpecificOutput": out, "systemMessage": msg}))
 

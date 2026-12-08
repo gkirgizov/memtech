@@ -267,33 +267,41 @@ def _topics(g, rows: list[dict]) -> None:
         g.item[s] = "Topics: " + "; ".join(titles)[:2000]
 
 
-def render(g, res: walk.Result, turn_of: dict) -> tuple[str, int]:
+def render(g, res: walk.Result, turn_of: dict, budget: int = recall.BUDGET) -> tuple[str, int]:
     """Rules and topic notes the walk kept, then the exchanges it scored, admitted as the flat
     recall admits its own: the walk decides what is read, not how the context is packed."""
     if res.empty:
         return "", 0
-    parts = []
+    sides = []
     if res.rules_shown:
         lines = "\n".join(f"- ({g.date[m]}) {walk.rule_text(g, m)}" for m in res.rules_shown)
-        parts.append(f"Standing instructions the user gave in earlier sessions:\n{lines}")
+        sides.append(f"Standing instructions the user gave in earlier sessions:\n{lines}")
     if res.threads_shown:
         notes = "\n\n".join(walk.thread_text(g, t) for t in res.threads_shown)
-        parts.append(f"Dated notes on topics from earlier sessions:\n\n{notes}")
-    used = sum(len(p) + 2 for p in parts)
+        sides.append(f"Dated notes on topics from earlier sessions:\n\n{notes}")
+    parts, used = [], 0
+    for side in sides:
+        if part := recall.cut(side, budget - used):
+            parts.append(part)
+            used += recall.units(part) + 2
     hits = [recall.Hit(turn_of[g.ids[m]], p) for m, p in res.p_message.items()]
     hits.sort(key=lambda h: -h.p)
-    exchanges, n = recall.render(hits, max(0, recall.BUDGET - used))
+    exchanges, n = recall.render(hits, max(0, budget - used))
     shown = len(res.rules_shown) + len(res.threads_shown) + n
     return "\n\n".join([*parts, exchanges] if exchanges else parts), shown
 
 
-async def read(project: str, query: str, today: str | None = None) -> tuple[str, int]:
-    context, n, _ = await walk_read(project, query, today)
+async def read(
+    project: str, query: str, today: str | None = None, budget: int = recall.BUDGET
+) -> tuple[str, int]:
+    context, n, _ = await walk_read(project, query, today, budget)
     return context, n
 
 
-async def walk_read(project: str, query: str, today: str | None = None):
-    """-> (context, entries in it, the walk's result)."""
+async def walk_read(
+    project: str, query: str, today: str | None = None, budget: int = recall.BUDGET
+):
+    """-> (context of at most `budget` units, entries in it, the walk's result)."""
     turns = store.turns(project)
     q, turn_of = question(turns, query, today or date.today().isoformat())
     state = _load(project)
@@ -305,4 +313,4 @@ async def walk_read(project: str, query: str, today: str | None = None):
         res = await soft.recall(g, q, walk.Live(client), CONFIG)
     finally:
         await client.aclose()
-    return (*render(g, res, turn_of), res)
+    return (*render(g, res, turn_of, budget), res)

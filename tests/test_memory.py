@@ -11,7 +11,7 @@ import httpx
 import pytest
 
 from memtech.dmm.claude_sessions import Turn
-from memtech.memory import cli, recall, store
+from memtech.memory import cli, graph, recall, store
 
 
 def _transcript(path, *exchanges):
@@ -172,6 +172,29 @@ def test_the_first_typed_prompt_of_a_session_recalls_once(project, monkeypatch, 
     out = _hook(monkeypatch, capsys, event)
     assert "BLUE-HERON" in out["hookSpecificOutput"]["additionalContext"]
     assert _hook(monkeypatch, capsys, event) is None
+
+
+def test_the_first_prompt_recall_fits_inline_and_points_to_the_tool(project, monkeypatch, capsys):
+    exchanges = [(f"step {i} 🙂", "🙂 a long reply about the build " * 120) for i in range(8)]
+    _transcript(project / "s1.jsonl", *exchanges)
+
+    async def certain(query, turns, transport=None):
+        return [0.95 for _ in turns]
+
+    monkeypatch.setattr(recall, "score", certain)
+    monkeypatch.setattr(graph, "start_build", lambda project: None)
+    event = {
+        "hook_event_name": "UserPromptSubmit",
+        "session_id": "live",
+        "transcript_path": str(project / "live.jsonl"),
+        "prompt": "how did the build go?",
+    }
+    context = _hook(monkeypatch, capsys, event)["hookSpecificOutput"]["additionalContext"]
+    assert cli.INLINE - 500 < recall.units(context) <= cli.INLINE and context.endswith(cli.MORE)
+
+
+def test_the_server_tells_claude_when_to_recall():
+    assert "`recall`" in cli.app("-repo").instructions
 
 
 FAILURES = {

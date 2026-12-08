@@ -95,15 +95,25 @@ def _clip(text: str) -> str:
     return text if len(text) <= SIDE_CAP else text[:SIDE_CAP] + " […]"
 
 
+def units(text: str) -> int:
+    """Length as Claude Code counts it: UTF-16 code units."""
+    return len(text.encode("utf-16-le")) // 2
+
+
+def cut(text: str, n: int) -> str:
+    """The longest prefix of `text` within `n` UTF-16 code units."""
+    return text.encode("utf-16-le")[: 2 * max(n, 0)].decode("utf-16-le", "ignore")
+
+
 def render(hits: list[Hit], budget: int = BUDGET) -> tuple[str, int]:
-    """-> (context, entries in it); empty when nothing clears the floor."""
-    entries, used = [], len(HEADER)
+    """-> (context within `budget` units, entries in it); empty when nothing clears the floor."""
+    entries, used = [], units(HEADER)
     for h in hits:
         if h.p < FLOOR or used >= budget:
             break
         e = f"[{h.turn.timestamp[:16].replace('T', ' ')} · p {h.p:.2f}]\nUser: {_clip(h.turn.text)}"
         if h.turn.reply:
             e += f"\nAssistant: {_clip(h.turn.reply)}"
-        entries.append(e[: budget - used])
-        used += len(entries[-1]) + 2
+        entries.append(cut(e, budget - used))
+        used += units(entries[-1]) + 2
     return (HEADER + "\n\n".join(entries) if entries else ""), len(entries)

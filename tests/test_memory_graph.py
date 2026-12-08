@@ -120,6 +120,8 @@ def test_a_recall_walks_a_large_history_and_shows_rules_notes_and_exchanges(net)
     context, n = asyncio.run(graph.read("p", "what is the release codename?", "2026-12-01"))
     assert CODENAME in context and RULE in context and "Release plan" in context
     assert n >= 3 and "Does this exchange contain" not in context
+    short, _ = asyncio.run(graph.read("p", "what is the release codename?", "2026-12-01", 600))
+    assert 500 < recall.units(short) <= 600 and RULE in short
 
 
 def _hook(monkeypatch, capsys, event):
