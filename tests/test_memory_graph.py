@@ -120,6 +120,8 @@ def test_a_recall_walks_a_large_history_and_shows_rules_notes_and_exchanges(net)
     context, n = asyncio.run(graph.read("p", "what is the release codename?", "2026-12-01"))
     assert CODENAME in context and RULE in context and "Release plan" in context
     assert n >= 3 and "Does this exchange contain" not in context
+    short, _ = asyncio.run(graph.read("p", "what is the release codename?", "2026-12-01", 600))
+    assert 500 < recall.units(short) <= 600 and RULE in short
 
 
 def _hook(monkeypatch, capsys, event):
@@ -152,6 +154,21 @@ def test_hooks_build_in_the_background_and_recall_flat_until_the_graph_is_comple
     asyncio.run(graph.build("-repo"))
     out = _hook(monkeypatch, capsys, {**event, "session_id": "next"})
     assert started == ["-repo"] and "Release plan" in out["hookSpecificOutput"]["additionalContext"]
+
+
+def test_a_background_build_reaches_a_project_named_as_claude_code_names_them(net, monkeypatch):
+    spawned, built = [], []
+    monkeypatch.setattr(graph.subprocess, "Popen", lambda argv, **_: spawned.append(argv))
+    graph.start_build("-Users-me-dev-app")
+
+    async def build(project):
+        built.append(project)
+        return 0
+
+    monkeypatch.setattr(graph, "build", build)
+    monkeypatch.setattr(sys, "argv", ["memtech-memory", *spawned[0][3:]])
+    cli.main()
+    assert built == ["-Users-me-dev-app"]
 
 
 def test_the_plugin_writes_up_a_block_as_the_benchmarked_builder_does(net, tmp_path, monkeypatch):

@@ -1,6 +1,6 @@
 {
   "name": "memtech",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Memory across Claude Code sessions in a project. A decision model judges every exchange from earlier sessions against the request: the first prompt of a session gets what bears on it, and a recall tool serves the rest. Past about a hundred exchanges, it also writes dated notes on the sessions in the background and recalls through them, reading a fraction of the history. Recalls send the project's stored exchanges to TypeSafe's Jev through OpenRouter, and the notes are written by Gemini Flash-Lite through OpenRouter.",
   "author": {
     "name": "Grigorii Kirgizov",
