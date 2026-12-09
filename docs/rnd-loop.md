@@ -22,6 +22,25 @@ How experiments are set up and reviewed on this track, written to be automated l
 - Which knobs were hard caps? Would soft allocation at the same budget change the verdict?
 - What did it cost against the estimate; what goes in `docs/components.md`, `results/runs.jsonl`, `docs/cost-ledger.md`, `JOURNAL.md`?
 
+## The account of a run
+
+Before a repair is proposed, a run is accounted for in three ledgers. Together they say where the effort goes. None of them is a number to optimize on its own.
+
+1. **Every failure, at the first decision that dropped its evidence.** Replay each question's walk from the run's cache and place every evidence message on the recall chain: session not opened, block not opened, exchange not read, scored below the floor, displaced from the context, in the context. A question needs every one of its evidence groups (the original and the update, both events), so it counts at its weakest group. All failures, never a sample read by eye, and the questions with full credit for the base rate. Evidence that reached the context and still failed belongs to the answerer or the judge and is counted apart.
+2. **The budget, level by level.** What each level may spend, what it spends and what that buys: items scored, nodes opened, tokens each. A level that spends its whole allowance on 4% of its nodes is a finding. So are an allowance left unused and tokens spent where the first ledger shows no loss.
+3. **The signal from write to recall.** Ask the decision model about the same evidence in every form the index shows or could show: the exchange, its block's openings and notes, its session's item, each against the other nodes of its level. Where the evidence is recognised in one form and not in the form the walk reads, the writer and the reader are out of step, and the recognised form's verdict is the target for a better item.
+
+What keeps the ledgers honest:
+
+- Check the mapping between the benchmark's evidence ids and the stored units by text before trusting a count. One conversation's dates were out of order and shifted every position.
+- A replay must reproduce the run's context. Where it does not, find out why before using it.
+- Rank cheap items over the whole level. Ranks estimated against sampled others run high near the top.
+- Split conversations into dev and validation before fitting anything, and keep a test set unread.
+- Judge a better item by evidence in the context at the same tokens, not by its own level's ranking: the next decision down may bind first.
+- Publish a correction with the number it replaces.
+
+The tools for an OmniMemEval run are in `scripts/omnimem/` (`replay.py`, `ladder.py`, `items.py`, `report.py`, `triage.py`). The first account is the journal entry of 2026-12-09 and `docs/routing-objective.md`.
+
 ## Hypotheses this loop has sorted (2026-10-02)
 
 Kept: the filter as the index; raw openings as items; the two-kinds-of-questions split; store-enforced attachment with a titles-only writer; soft allocation over themes. Open: a theme level that routes at equal budget (soft allocation reaches parity on aggregation questions, trails on single-fact); contrastive end-to-end structure learning with hard and soft divisions. Killed: trained need from question features; typed supersession on BEAM; thread items as routers; LLM facets as disjoint top-k partitions.

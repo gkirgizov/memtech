@@ -2,6 +2,19 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-12-09 (later) — A read shaped by the account: +0.08 on dev at the same tokens
+
+**What.** Three changes to the read, one for each place the account showed tokens or space buying no evidence, on BEAM-10M's dev conversations at the run's 116k filter tokens: the thread scan's tokens moved to session depth; blocks decided on their notes and then on single notes; the keyword feeder's exchanges judged on the user's message alone. Each step got the same first-drop account, then the harness's answerer and judge. The method itself is now in `docs/rnd-loop.md` and the `loss-analysis` skill. $1.44.
+
+**Conclusions.**
+- Evidence groups in context: 22 of 108 in the run, 62 in the combined read. Questions with every group covered: 11 and 30 of 52. QA over two passes each: 0.552 and 0.637, +0.084 [+0.011, +0.158], better on 22 questions and worse on 7. Validation has not seen it yet.
+- The reply hurts recognition. From the user's message alone the decision model recognises an evidence exchange in 91% of groups, with the reply in 78%, at a seventh of the tokens. The run spent 43% of its tokens reading whole exchanges.
+- The run's evidence came through keywords: 75 of the 86 evidence exchanges it read were in a block the feeder proposed. The written index alone brought 11.
+- More evidence is not a better answer by itself. Notes alone took evidence in context from 22 to 50 groups and left QA where it was: spread questions rose (temporal 0.17 to 0.42), single facts fell (0.67 to 0.17), because a missed session was replaced by look-alike facts from others. One pass of 60 questions moves by ±0.05, so every arm was answered twice or compared in pairs.
+- After each change the binding point moved where the account said it would: context space with whole blocks' notes (39 groups recognised and not fitting), tokens with single notes, the missed session without the feeder.
+
+**Next.** Validation for the combined read. Then the writers inside it, optimized end to end against the decision model's own verdicts (`docs/routing-objective.md`).
+
 ## 2026-12-09 — BEAM-10M, first half: where the walk loses evidence, and one objective for the index
 
 **What.** The plugin's graph as an OmniMemEval backend, on BEAM-10M conversations 1 to 5 (100 questions, gpt-4.1-mini answering, the harness's judge): nugget score 52.8, where the board runs from 43.3 to 65.1 on all 200. Every question's walk was then replayed from the run's cache and each evidence message placed at the first decision that dropped it. The decision model was asked about the same evidence in every form an index could show it. A first round of session items written for the decision model followed. Conversations 1, 2 and 4 are dev, 3 and 5 validation, 6 to 10 untouched. $5.73 for the run, $1.60 for the analysis.

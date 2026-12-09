@@ -25,8 +25,16 @@ from beam_ingestion import flatten_session  # noqa: E402
 from beam_search import parse_probing_questions  # noqa: E402
 
 from memtech.dmm import data  # noqa: E402
-from memtech.dmm.filter import SystemOne, _chunks, noul, query_block  # noqa: E402
+from memtech.dmm.filter import (  # noqa: E402
+    RELEVANCE,
+    SystemOne,
+    _chunks,
+    item_block,
+    noul,
+    query_block,
+)
 from memtech.dmm.omnimem import FORMATS  # noqa: E402
+from memtech.dmm.tree import GIST_RELEVANCE, labelled  # noqa: E402
 from memtech.memgraph import build as gbuild  # noqa: E402
 from memtech.memory import graph, recall, store  # noqa: E402
 
@@ -262,3 +270,39 @@ def candidates(lb: Lab, ask: Ask) -> dict[str, tuple[dict[str, list[int]], list[
         pool = [x for x in lb.g.of_kind(level) if x not in set(positives)]
         out[level] = (ev, positives, rng.sample(pool, min(n, len(pool))))
     return out
+
+
+BLOCK_NOTES = "Notes on consecutive messages of the user's past conversations"
+SESSION_SUBJECTS = "What one session of the user's past conversations dealt with"
+SUBJECTS_CHARS = {"subjects-1x": 660, "subjects-2x": 1320}  # 660: the topics item's mean length
+
+
+def cost(item: str) -> int:
+    """Filter tokens of one item, as the walk estimates them."""
+    return len(item) // 4 + 8
+
+
+def part(lb: Lab, label: str, node: int, text: str) -> str:
+    """An item that stands for a part of the conversation, with the question asked of it."""
+    return f"{labelled(label, lb.g.date[node], text)}\n\n{GIST_RELEVANCE}"
+
+
+def block_notes(lb: Lab, block: int) -> str:
+    return "\n".join(f"- {r['thread']}: {r['fact']}" for r in lb.facts.get(block, []))
+
+
+def subjects(lb: Lab, design: str = "subjects-1x") -> dict[int, str]:
+    """Session -> its written subjects item, cut to the design's length (items.py writes them)."""
+    written = {
+        r["session"]: r["reply"]
+        for r in jsonl(OUT / f"items-{design}-{lb.name}-c{lb.conv_id}.jsonl")
+    }
+    cap = SUBJECTS_CHARS[design]
+    return {s: " ".join(written[lb.g.ids[s]].split())[:cap] for s in lb.g.of_kind("session")}
+
+
+def user_item(lb: Lab, m: int) -> str:
+    """An exchange as its user's message alone: recognised more often than with the reply (91% of
+    evidence groups against 78% on BEAM-10M dev) at a seventh of the tokens."""
+    g = lb.g
+    return f"{item_block(data.Item(g.ids[m], '', g.payload[m].text, g.date[m]))}\n\n{RELEVANCE}"
