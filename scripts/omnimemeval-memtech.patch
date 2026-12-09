@@ -1,23 +1,27 @@
 diff --git a/scripts/client_factory/memtech_client.py b/scripts/client_factory/memtech_client.py
 new file mode 100644
-index 0000000..cc11e44
+index 0000000..d3027db
 --- /dev/null
 +++ b/scripts/client_factory/memtech_client.py
-@@ -0,0 +1,36 @@
-+"""memtech's flat filter (github.com/gkirgizov/memtech), in-process, one store per user.
+@@ -0,0 +1,41 @@
++"""memtech (github.com/gkirgizov/memtech), in-process, one store per user.
 +
-+Each add() call is one session. search() asks a decision model (TypeSafe's Jev, through OpenRouter)
-+whether each stored message holds what the query needs, and returns one block: the best messages
-+within 16,000 characters, grouped by session in date order. top_k is not used: the character
-+budget decides how much is returned.
++Each add() call is one session. With MEMTECH_BACKEND=flat, search() asks a decision model (TypeSafe's
++Jev, through OpenRouter) whether each stored message holds what the query needs. With
++MEMTECH_BACKEND=graph, add() also writes dated notes on each block of ten exchanges, and search()
++walks sessions, notes and blocks, judging only what the walk reaches. Either returns one block:
++the best of what it found within 16,000 characters. top_k is not used: the character budget
++decides how much is returned.
 +
 +Configurable env vars:
 +    MEMTECH_REPO        - the memtech checkout to import (required)
 +    MEMTECH_STATE_DIR   - root for per-user stores (required)
 +    MEMTECH_FORMAT      - lme | beam | locomo: the benchmark's units and date strings (required)
-+    OPENROUTER_API      - OpenRouter key for the filter
++    MEMTECH_BACKEND     - flat (default) | graph; graph needs lme or beam
++    OPENROUTER_API      - OpenRouter key for the filter and, with graph, the note writer
 +"""
 +
++import os
 +import sys
 +
 +from .base_client import require_env
@@ -28,9 +32,10 @@ index 0000000..cc11e44
 +        src = f"{require_env('MEMTECH_REPO')}/src"
 +        if src not in sys.path:
 +            sys.path.insert(0, src)
-+        from memtech.dmm.omnimem import FlatMemory
++        from memtech.dmm.omnimem import FlatMemory, GraphMemory
 +
-+        self._memory = FlatMemory(require_env("MEMTECH_STATE_DIR"), require_env("MEMTECH_FORMAT"))
++        backend = {"flat": FlatMemory, "graph": GraphMemory}[os.environ.get("MEMTECH_BACKEND", "flat")]
++        self._memory = backend(require_env("MEMTECH_STATE_DIR"), require_env("MEMTECH_FORMAT"))
 +
 +    def add(self, messages, user_id, *args, session_key=None, **kwargs):
 +        self._memory.add(messages, user_id, session_key)

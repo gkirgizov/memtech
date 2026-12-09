@@ -95,7 +95,7 @@ uv run datasets sample beam-1m -n 3   # questions with their evidence
 just test                             # CPU tests
 ```
 
-`results/runs.jsonl` records every run's command and commit. `scripts/omnimemeval-memtech.patch` adds this memory to [OmniMemEval](https://github.com/MemTensor/OmniMemEval) (at `f231d8c`) as the `memtech` backend, configured by `MEMTECH_REPO`, `MEMTECH_STATE_DIR` and `MEMTECH_FORMAT` (`lme`, `beam` or `locomo`).
+`results/runs.jsonl` records every run's command and commit. `scripts/omnimemeval-memtech.patch` adds this memory to [OmniMemEval](https://github.com/MemTensor/OmniMemEval) (at `f231d8c`) as the `memtech` backend, configured by `MEMTECH_REPO`, `MEMTECH_STATE_DIR`, `MEMTECH_FORMAT` (`lme`, `beam` or `locomo`) and `MEMTECH_BACKEND` (`flat`, or `graph` for the memory graph the plugin uses on long histories).
 
     src/memtech/dmm/                  filter clients, benchmark loaders, retrieval arms, QA rows
     src/memtech/memory/               the Claude Code plugin: store, recall, MCP server and hooks (manifest in .claude-plugin/)

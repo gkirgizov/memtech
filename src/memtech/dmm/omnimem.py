@@ -1,22 +1,27 @@
-"""The flat filter as an OmniMemEval backend (`add`, `search`, `delete`; one store per user).
+"""memtech as an OmniMemEval backend (`add`, `search`, `delete`; one store per user).
 
-`search` scores every stored message for the query and returns the 16k-character context our QA
-rows use. The harness passes timestamps as ISO strings; each benchmark's own date format is rebuilt
-from them, so filter requests equal those of the original flat runs and are served from their cache.
+`FlatMemory` scores every stored message for the query and returns the 16k-character context our
+QA rows use. The harness passes timestamps as ISO strings; each benchmark's own date format is
+rebuilt from them, so filter requests equal those of the original flat runs and are served from
+their cache. `GraphMemory` is the memory graph the Claude Code plugin reads past a long history.
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
+import shutil
 import threading
+import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from memtech.dmm import qa
+from memtech.dmm.claude_sessions import Turn
 from memtech.dmm.data import Item, Question
 from memtech.dmm.filter import SystemOne, scorer
 from memtech.dmm.run import Scored
@@ -145,3 +150,82 @@ class FlatMemory:
             return await scorer(client, "branches", 256, self.fmt.max_chars, 6000)(q, items)
         finally:
             await client.aclose()
+
+
+class GraphMemory:
+    """The plugin's memory graph: `add` stores a session and writes its notes, `search` walks them.
+
+    A harness session can hold thousands of exchanges (BEAM-10M flattens ten dated batches into
+    one), so each is stored as sessions of `SESSION` exchanges, the size the walk was fit on.
+    """
+
+    SESSION = 90  # user turns: a BEAM-1M session, and a BEAM-10M batch
+
+    def __init__(self, state_dir: str | Path, fmt: str):
+        from memtech.memory import store
+
+        if FORMATS[fmt].every_turn:
+            raise ValueError(f"the graph stores user turns with their replies, and {fmt} has none")
+        self.fmt = FORMATS[fmt]
+        store.HOME = Path(state_dir)  # the plugin's store: one project per user, under this run
+        store.HOME.mkdir(parents=True, exist_ok=True)
+        if not os.environ.get("OPENROUTER_API_KEY") and os.environ.get("OPENROUTER_API"):
+            os.environ["OPENROUTER_API_KEY"] = os.environ["OPENROUTER_API"]
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def _project(user_id: str) -> str:
+        return re.sub(r"[^A-Za-z0-9_.-]", "_", str(user_id))
+
+    def _exchanges(self, messages: list[dict]) -> list[tuple[str, str]]:
+        out = []
+        for i, m in enumerate(messages):
+            if m["role"] == "user":
+                nxt = messages[i + 1] if i + 1 < len(messages) else None
+                reply = nxt["content"] if nxt and nxt["role"] == "assistant" else ""
+                out.append((self.fmt.clean(m["content"]), reply))
+        return out
+
+    def add(self, messages: list[dict], user_id: str, session_key: str | None = None) -> None:
+        from memtech.memory import graph, store
+
+        project = self._project(user_id)
+        when = next((m["chat_time"] for m in messages if m.get("chat_time")), None)
+        start = datetime.fromisoformat(when) if when else datetime(2024, 1, 1, tzinfo=UTC)
+        pairs = self._exchanges(messages)
+        d = store.HOME / "projects" / project
+        d.mkdir(parents=True, exist_ok=True)
+        seen = len(store.turns(project))  # a running second keeps same-day sessions in order
+        for c in range(0, len(pairs), self.SESSION):
+            sid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"{project}/{seen + c}"))
+            rows = []
+            for j, (text, reply) in enumerate(pairs[c : c + self.SESSION]):
+                at = (start + timedelta(seconds=seen + c + j)).strftime("%Y-%m-%dT%H:%M:%SZ")
+                rows.append(asdict(Turn(sid, j, at, text, reply)))
+            store_file = {"stamp": [store.FORMAT, 0, 0], "turns": rows}
+            (d / f"{sid}.json").write_text(json.dumps(store_file))
+        asyncio.run(graph.build(project))
+
+    def delete(self, user_id: str) -> None:
+        from memtech.memory import store
+
+        d = store.HOME / "projects" / self._project(user_id)
+        if d.exists():
+            shutil.rmtree(d)
+
+    def search(self, query: str, user_id: str, question_date: str | None = None) -> list[str]:
+        from memtech.memory import graph, store
+
+        project = self._project(user_id)
+        turns = store.turns(project)
+        if not turns:
+            return []
+        asyncio.run(graph.build(project))  # notes an add left unwritten, if it failed midway
+        if not graph.complete(project, turns):
+            raise RuntimeError(f"notes for {project} are incomplete: another build holds the lock")
+        today = question_date or max(t.date for t in turns)
+        context, n, res = asyncio.run(graph.walk_read(project, query, today))
+        stats = {"user": user_id, "exchanges": len(turns), "entries": n, "tokens": res.tokens}
+        with self._lock, (store.HOME / "search-stats.jsonl").open("a") as f:
+            f.write(json.dumps(stats) + "\n")
+        return [context] if context else []
