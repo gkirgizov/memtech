@@ -142,3 +142,39 @@ def test_a_history_cheaper_to_read_whole_than_to_walk_is_read_whole():
         soft.recall(g, q, Stub(), soft.SoftConfig(calibrated=False, scan_budget=10))
     )
     assert not walked.flat and len(walked.p_message) < len(g.of_kind("message"))
+
+
+def test_live_scores_come_back_in_the_order_asked_whichever_request_returns_first(tmp_path):
+    import json
+
+    import httpx
+
+    from memtech.dmm.filter import SystemOne
+
+    async def answer(request):
+        qs = json.loads(request.content)["questions"]
+        if len(qs) == 256:  # the first request returns last
+            await asyncio.sleep(0.05)
+        return httpx.Response(
+            200, json={"answers": {k: {"noul": 0.5} for k in qs}, "usage": {"input_tokens": 1}}
+        )
+
+    g = Graph()
+    nodes = [g.add(f"c1s0_{i}", "message", f"message {i}", "2024-01-01") for i in range(300)]
+    client = SystemOne(
+        "https://x",
+        "m",
+        None,
+        cache_path=tmp_path / "c.sqlite",
+        transport=httpx.MockTransport(answer),
+    )
+    out = asyncio.run(walk.Live(client).score(g, _question(), "message", nodes))
+    assert list(out) == nodes
+
+
+def test_a_long_session_opens_first_when_sessions_open_by_score():
+    from memtech.memgraph import soft
+
+    long_and_likely, short = (1, 0.9, 100), (2, 0.5, 10)  # node, score, tokens to open
+    assert soft._greedy([long_and_likely, short], 100) == [2]
+    assert soft._greedy([long_and_likely, short], 100, per_cost=False) == [1]

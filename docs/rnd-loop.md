@@ -25,3 +25,5 @@ How experiments are set up and reviewed on this track, written to be automated l
 ## Hypotheses this loop has sorted (2026-10-02)
 
 Kept: the filter as the index; raw openings as items; the two-kinds-of-questions split; store-enforced attachment with a titles-only writer; soft allocation over themes. Open: a theme level that routes at equal budget (soft allocation reaches parity on aggregation questions, trails on single-fact); contrastive end-to-end structure learning with hard and soft divisions. Killed: trained need from question features; typed supersession on BEAM; thread items as routers; LLM facets as disjoint top-k partitions.
+
+Open hypotheses since the BEAM-10M run are in `docs/hypotheses.md`, each with its test.

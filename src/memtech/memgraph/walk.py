@@ -140,7 +140,9 @@ class Live:
             out.update({nodes[j]: noul(answers[f"i{j}"]) for j in chunk})
 
         await asyncio.gather(*(call(c) for c in _chunks(texts, 256, 80_000)))
-        return out
+        return {
+            n: out[n] for n in nodes
+        }  # asked order: ties must not rank by which request returned first
 
     async def lexical(self, g, q):
         import re
