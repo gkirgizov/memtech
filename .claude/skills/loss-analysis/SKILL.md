@@ -1,11 +1,23 @@
 ---
 name: loss-analysis
-description: Decompose a paired QA gap (memory graph vs a reference arm) into decision points, per case, from the traces and score rows. Use after any benchmark where one arm loses, before proposing repairs.
+description: Account for a memory run before proposing any repair - every failure at the first decision that dropped its evidence, the budget level by level, and what the decision model recognises in each form of the index - then decompose a paired QA gap per case. Use after any benchmark run of the memory, and whenever a result needs explaining.
 ---
 
 # Loss analysis of a paired QA run
 
 The question is never "why is the score lower". It is, for every decisive case: **who decided, at which point, and does the ground truth say what was dropped was valuable?** A repair is only proposed once the cases it would fix are named and counted.
+
+## First, the account of the run
+
+Three ledgers come before any case is read or any repair named (`docs/rnd-loop.md`, "The account of a run"). They cover every question, not the decisive few.
+
+1. **Failures by first drop.** `scripts/omnimem/replay.py <results folder> <scale> <conversation> <out.jsonl>` replays each walk from the run's cache and gives every evidence message its stage: session not opened, block not opened, exchange not read, scored below the floor, displaced (context budget), in context. Count each question at its weakest evidence group. Check `matches_run`; `ties.py` explains replays that differ.
+2. **Budget by level.** The same file: tokens by level, each allowance, what was spent opening and what it opened.
+3. **Signal by form.** `ladder.py` asks the decision model about the evidence as the exchange itself, as its block's openings and notes, and as each session item, against sampled others; `items.py` adds written items; `report.py` prints the table. Rank cheap items over the whole level: sampled ranks run high near the top.
+
+Run them with the OmniMemEval harness's Python from `scripts/omnimem/`. Fit on the dev conversations only (`lab.SPLIT`), confirm on validation, leave the test set unread. `triage.py` appends the failures, with their first drop, to the dev set. An item or a fix is judged by evidence in the context at the same tokens, never by its own level's ranking.
+
+Then, for the cases where two arms differ:
 
 ## Inputs
 

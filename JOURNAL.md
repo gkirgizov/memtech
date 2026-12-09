@@ -2,6 +2,37 @@
 
 What we learnt and what we expect to learn next, newest first. Numbers and tables live in the numbered reports; this file keeps the reasoning.
 
+## 2026-12-09 (later) — A read shaped by the account: +0.08 on dev at the same tokens
+
+**What.** Three changes to the read, one for each place the account showed tokens or space buying no evidence, on BEAM-10M's dev conversations at the run's 116k filter tokens: the thread scan's tokens moved to session depth; blocks decided on their notes and then on single notes; the keyword feeder's exchanges judged on the user's message alone. Each step got the same first-drop account, then the harness's answerer and judge. The method itself is now in `docs/rnd-loop.md` and the `loss-analysis` skill. $1.44.
+
+**Conclusions.**
+- Evidence groups in context: 22 of 108 in the run, 62 in the combined read. Questions with every group covered: 11 and 30 of 52. QA over two passes each: 0.552 and 0.637, +0.084 [+0.011, +0.158], better on 22 questions and worse on 7. Validation has not seen it yet.
+- The reply hurts recognition. From the user's message alone the decision model recognises an evidence exchange in 91% of groups, with the reply in 78%, at a seventh of the tokens. The run spent 43% of its tokens reading whole exchanges.
+- The run's evidence came through keywords: 75 of the 86 evidence exchanges it read were in a block the feeder proposed. The written index alone brought 11.
+- More evidence is not a better answer by itself. Notes alone took evidence in context from 22 to 50 groups and left QA where it was: spread questions rose (temporal 0.17 to 0.42), single facts fell (0.67 to 0.17), because a missed session was replaced by look-alike facts from others. One pass of 60 questions moves by ±0.05, so every arm was answered twice or compared in pairs.
+- After each change the binding point moved where the account said it would: context space with whole blocks' notes (39 groups recognised and not fitting), tokens with single notes, the missed session without the feeder.
+
+**Next.** Validation for the combined read. Then the writers inside it, optimized end to end against the decision model's own verdicts (`docs/routing-objective.md`).
+
+## 2026-12-09 — BEAM-10M, first half: where the walk loses evidence, and one objective for the index
+
+**What.** The plugin's graph as an OmniMemEval backend, on BEAM-10M conversations 1 to 5 (100 questions, gpt-4.1-mini answering, the harness's judge): nugget score 52.8, where the board runs from 43.3 to 65.1 on all 200. Every question's walk was then replayed from the run's cache and each evidence message placed at the first decision that dropped it. The decision model was asked about the same evidence in every form an index could show it. A first round of session items written for the decision model followed. Conversations 1, 2 and 4 are dev, 3 and 5 validation, 6 to 10 untouched. $5.73 for the run, $1.60 for the analysis.
+
+**Conclusions.**
+- Of 64 failures, 40 never reach the evidence: its session is not opened in 32, its block in 8. In 13 the exchange is read and then scores under the floor or does not fit. In 8 every piece is in the context and the answer or the judge fails. 3 name no evidence.
+- The walk spends what it is given, in the wrong place. Of 116k tokens a question, 43% score every topic list and every note thread. The allowance that opens sessions is a fixed 9,000 tokens: 4 of 110 sessions. The ranking would support more depth: an evidence session is in the top 16 for 78% of evidence groups on dev, the top 32 for 93%.
+- The notes hold what questions ask. The decision model recognises an evidence group from its block's notes as often as from the exchange itself (78% and 77%).
+- The topics item is the weak link of the session level, and a screen with keyword features has been covering for it. On the decision model's score alone it puts an evidence session in the top 16 for 55% of groups. A written list of the session's specific subjects reaches 74% at the same cost, as the screen does (78%). The session's full notes reach 91%, at twenty times the cost: that verdict is a teacher for any shorter item.
+- Better ranking did not reach the context. With the subjects item the walk brings 23 of 108 groups into the context against 22: it still opens four sessions. Depth binds first.
+- Ranks estimated against sampled candidates run high near the top (56% in the top 4 by sample, 39% exact). Cheap items are now ranked over the whole level.
+- A replay differed from its run in 18 of 100 questions. All 18 are reproduced by the order in which concurrent scoring requests returned: equal scores ranked by arrival. Scores now come back in the order asked.
+- Opening sessions by score instead of score per token: 36 of 108 groups with a session opened against 33, at equal tokens. It is the plugin's default now; the first half ran before it.
+- BEAM dates one session wrongly (conversation 5 opens on March-31-2025, then July 2024), and the harness stamps a whole session with its first date, which is wrong for an event in 2 of 10 temporal questions. Every system on the board gets the same stamps.
+- Two claims of mine from the first pass were wrong and are withdrawn: that the harness dates both events of every temporal question correctly, and the session-level shares computed while conversation 5's evidence was mapped to the wrong exchanges.
+
+**Next.** The objective in `docs/routing-objective.md`: evidence in context at fixed tokens, with each item's target set by the decision model's verdict on the full content. First a table of scores for every item of every level on the dev questions, so that splits of the budget and item designs replay for free; then the writer and the split optimized together. The other hypotheses are in `docs/hypotheses.md`.
+
 ## 2026-12-07 — The plugin's read path on BEAM's assistant chats, sampled
 
 **What.** The plugin's own read path, each prompt scored with its reply, on two held-out BEAM-1M conversations (6 and 7, 40 questions). Its store was built as the plugin builds it, notes and all. The filter and the note writer ran on Prime, whose Jev scores like OpenRouter's (r 0.993 on 55 sampled pairs). Answered and judged twice, against the benchmarked flat filter on the same questions.

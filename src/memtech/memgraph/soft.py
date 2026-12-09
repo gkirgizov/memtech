@@ -58,6 +58,7 @@ class SoftConfig:
     remaining_eps: float = 0.5
     thread_share: float = 0.5  # most of the context budget threads may take (1.0 = no cap)
     block_per_cost: bool = False  # by P, as uneven blocks need; True: P per token (held out: same)
+    session_per_cost: bool = True  # False: sessions open by P alone, whatever their size
     screen_path: Path | None = None  # the session screen's weights, where results/dmm is absent
 
 
@@ -152,7 +153,10 @@ async def recall(g: Graph, q: data.Question, scorer: walk.Scorer, cfg: SoftConfi
                 p = walk._screen(g, res.p_session, bm, model)
                 cands = [(s, p[s], _child_cost(g, "block", s)) for s in ss]
                 res.sessions_opened = _greedy(
-                    cands, cfg.shares["session"] * scan, **_stop(cfg, "session")
+                    cands,
+                    cfg.shares["session"] * scan,
+                    per_cost=cfg.session_per_cost,
+                    **_stop(cfg, "session"),
                 )
             candidates.update(g.children("child", res.sessions_opened))
 

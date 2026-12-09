@@ -34,7 +34,7 @@ FORMAT = 1  # bump when what the build keeps changes, so stored graphs are rebui
 CONV = "c1"
 WRITER = "google/gemini-2.5-flash-lite"  # the ledger writer the graph was benchmarked with
 SCREEN = Path(__file__).with_name("screen-stopics.json")  # results/dmm/screen-stopics-lf0.0.json
-CONFIG = soft.SoftConfig(calibrated=False, screen_path=SCREEN)
+CONFIG = soft.SoftConfig(calibrated=False, screen_path=SCREEN, session_per_cost=False)
 
 
 def _dir(project: str) -> Path:
