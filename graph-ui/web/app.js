@@ -115,7 +115,12 @@ function install(key, refresh = false, restore = null) {
     scene.nodes.map((n) => [n.id, n.degree, n.title, n.preview, n.parent]),
     scene.edges,
   ]);
-  if (refresh && signature === canvasKey) return;
+  if (refresh && signature === canvasKey) {
+    // A shortcut outside this projection can change the highlighted path.
+    renderer.scene.paths = scene.paths;
+    if (renderer.hover > 0) requestPaint();
+    return;
+  }
   canvasKey = signature;
   renderer.setScene(scene);
   if (!refresh) {
@@ -166,6 +171,7 @@ async function go(id, mode = 'push', restore = null) {
   closePanel();
   clearHover();
   stopGlide();
+  cancelHold();
   pointers.clear();
   if (mode === 'push' && old)
     navigation.push({ id: old, title: memory.nodes.get(old).title, cam: { ...cam } });
@@ -429,10 +435,19 @@ function settings() {
     'p',
     'Select a node to move into it. Select the center to read it and see every link. Use the level names to browse the whole graph.',
   );
+  add(
+    'p',
+    'Hover or press and hold a distant node to trace a shortest path in coral. A hollow dot marks a step outside the current view.',
+  );
   add('p', 'Drag to pan. Pinch or scroll to zoom. Use / to search, 0 to recenter, and Esc to go back.');
 }
 
 let gesture = null;
+function cancelHold() {
+  if (!gesture) return;
+  clearTimeout(gesture.timer);
+  if (gesture.preview) clearHover();
+}
 function clearHover() {
   if (!renderer) return;
   if (renderer.hover !== -1) {
@@ -456,6 +471,7 @@ world.onpointerdown = (e) => {
     return;
   }
   const i = hit(e);
+  cancelHold();
   clearHover();
   stopGlide();
   world.setPointerCapture(e.pointerId);
@@ -468,6 +484,14 @@ world.onpointerdown = (e) => {
     drag: pointers.size === 2,
   };
   if (gesture.drag) gesture.pinch = pinch();
+  else if (i >= 0 && e.pointerType === 'touch') {
+    gesture.timer = setTimeout(() => {
+      if (renderer.scene.nodes[i]?.id !== gesture.id) return;
+      gesture.preview = true;
+      renderer.hover = i;
+      requestPaint();
+    }, 300);
+  }
 };
 world.onpointermove = (e) => {
   if (!renderer || traveling) return;
@@ -490,6 +514,7 @@ world.onpointermove = (e) => {
   }
   const prev = pointers.get(e.pointerId);
   if (!gesture.drag && Math.hypot(x - gesture.startX, y - gesture.startY) < 5) return;
+  if (!gesture.drag) cancelHold();
   gesture.drag = true;
   world.classList.add('moving');
   pointers.set(e.pointerId, { x, y });
@@ -514,7 +539,8 @@ function finish(e) {
   if (!pointers.delete(e.pointerId)) return;
   if (pointers.size) return;
   world.classList.remove('moving');
-  const tap = !gesture.drag && e.type === 'pointerup';
+  cancelHold();
+  const tap = !gesture.drag && !gesture.preview && e.type === 'pointerup';
   if (e.timeStamp - gesture.t > 85 || e.type !== 'pointerup' || reduce) stopGlide();
   if (tap) {
     if (gesture.id) go(gesture.id);
@@ -538,6 +564,13 @@ world.onwheel = (e) => {
 $('labels').onclick = (e) => {
   if (!e.detail && e.target.closest('[data-i]')) go(renderer.scene.nodes[hit(e)].id);
 };
+$('labels').onfocusin = (e) => {
+  if (e.target.matches('button:focus-visible') && !pointers.size) {
+    renderer.hover = Number(e.target.dataset.i);
+    requestPaint();
+  }
+};
+$('labels').onfocusout = clearHover;
 $('options').onclick = () => renderer && settings();
 $('dismiss').onclick = closePanel;
 $('source').onclick = () => browse();

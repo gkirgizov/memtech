@@ -1,6 +1,8 @@
 'use strict';
 
 const stride = 12;
+const pathColor = '#ff9e89';
+const edgeBend = (p, i, j) => (((p[i * stride + 2] ^ p[j * stride + 2]) % 17) - 8) / 45;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const mix = (a, b, t) => a + (b - a) * t;
 function seed(s) {
@@ -151,7 +153,7 @@ class Renderer {
     for (const e of edges) {
       this.adjacent[e.i].add(e.j);
       this.adjacent[e.j].add(e.i);
-      e.bend = (((p[e.i * stride + 2] ^ p[e.j * stride + 2]) % 17) - 8) / 45;
+      e.bend = edgeBend(p, e.i, e.j);
     }
     const next = new Map();
     const candidates = nodes
@@ -237,6 +239,52 @@ class Renderer {
   hit(x, y, touch) {
     return this.k.pick(this.base, this.scene.nodes.length, x, y, touch ? 19 : 9);
   }
+  trace(route, arc) {
+    const { ctx: c, points: p } = this;
+    c.save();
+    c.globalCompositeOperation = 'source-over';
+    c.globalAlpha = 1;
+    c.lineCap = 'round';
+    c.strokeStyle = pathColor;
+    c.lineWidth = 2.1;
+    c.shadowColor = pathColor;
+    c.shadowBlur = 8 * this.dpr;
+    c.beginPath();
+    // Follow the exact curves already on screen, including reverse traversals.
+    // For a pruned intermediate, bridge the gap with a temporary hollow point.
+    const gaps = [];
+    for (let a = 0; a < route.length - 1;) {
+      let b = a + 1;
+      while (route[b] === -1) b++;
+      const i = Math.min(route[a], route[b]),
+        j = Math.max(route[a], route[b]);
+      if (b === a + 1) {
+        arc({ i, j, bend: edgeBend(p, i, j) });
+      } else {
+        const x = p[i * stride + 8],
+          y = p[i * stride + 9];
+        const tx = p[j * stride + 8],
+          ty = p[j * stride + 9];
+        c.moveTo(x, y);
+        c.lineTo(tx, ty);
+        for (let h = 1; h < b - a; h++) {
+          const t = h / (b - a);
+          gaps.push([mix(x, tx, t), mix(y, ty, t)]);
+        }
+      }
+      a = b;
+    }
+    c.stroke();
+    c.lineWidth = 1.4;
+    c.fillStyle = '#101b2b';
+    for (const [x, y] of gaps) {
+      c.beginPath();
+      c.arc(x, y, 4.5, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+    }
+    c.restore();
+  }
   draw(cam) {
     const {
       w,
@@ -261,6 +309,7 @@ class Renderer {
     this.tooltip.hidden = true;
     if (!nodes.length) return;
     const active = hover >= 0 ? this.adjacent[hover] : null;
+    const route = hover > 0 ? this.scene.paths.to(nodes[hover].id) : null;
     // Draw the faintest branches together. Parent and provenance paths remain visible during a drag.
     const batches = [[], [], [], [], [], [], []];
     for (const e of edges) {
@@ -331,14 +380,18 @@ class Renderer {
     for (let j = 0; j < batches.length; j++) {
       const batch = batches[j];
       if (!batch.length) continue;
-      const strength = [0.046, 0.083, 0.158, 0.18, 0.33, 0.71, 0.91][j] * (active && j < 6 ? 0.52 : 1);
+      // A high-degree target can otherwise wash out the coral path.
+      const secondary = route && j === 6;
+      const strength = secondary
+        ? 0.26
+        : [0.046, 0.083, 0.158, 0.18, 0.33, 0.71, 0.91][j] * (active && j < 6 ? 0.52 : 1);
       c.strokeStyle = j === 6 ? '#d4eeff' : j >= 4 ? '#96c8eb' : '#809dda';
-      c.lineWidth = [0.55, 0.6, 0.65, 0.65, 0.77, 1.05, 1.38][j];
+      c.lineWidth = secondary ? 0.9 : [0.55, 0.6, 0.65, 0.65, 0.77, 1.05, 1.38][j];
       c.globalAlpha = strength;
       c.beginPath();
       for (const e of batch) arc(e);
       c.stroke();
-      if (j < 4) continue;
+      if (j < 4 || secondary) continue;
       // Very fine, slightly separated filaments around the strongest connections.
       c.lineWidth = 0.58;
       c.globalAlpha = strength * 0.31;
@@ -353,6 +406,7 @@ class Renderer {
       }
       c.stroke();
     }
+    if (route) this.trace(route, arc);
     for (let i = nodes.length - 1; i >= 0; i--) {
       const a = i * stride;
       if (!p[a + 11]) continue;
@@ -362,18 +416,28 @@ class Renderer {
         r = p[a + 10],
         depth = p[a + 6];
       const hot = hover === i;
-      const fade = active && !hot && !active.has(i) && i !== 0 ? 0.41 : 1;
+      const waypoint = route?.includes(i) && i !== 0;
+      const fade = active && !hot && !waypoint && !active.has(i) && i !== 0 ? 0.41 : 1;
       const clarity = clamp(1 - Math.abs(depth) * 0.91 + (z - 1) * 0.19, 0.1, 1);
-      c.globalAlpha = fade * (hot ? 1 : clarity);
+      c.globalAlpha = fade * (hot || waypoint ? 1 : clarity);
       const sprite = this.glows[n.kind];
       const g = r * (hot ? 16 : n.hop < 2 ? 14 : 9);
       c.drawImage(sprite, x - g, y - g, 2 * g, 2 * g);
-      if (n.hop > 1 && !hot) c.globalAlpha *= clarity;
+      if (n.hop > 1 && !hot && !waypoint) c.globalAlpha *= clarity;
       c.fillStyle = colors[n.kind];
       c.beginPath();
       c.arc(x, y, r, 0, 2 * Math.PI);
       c.fill();
-      if (i === 0 || hot) {
+      if (waypoint) {
+        c.globalCompositeOperation = 'source-over';
+        c.strokeStyle = pathColor;
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.arc(x, y, r + (hot ? 8 : 4), 0, 2 * Math.PI);
+        c.stroke();
+        c.globalCompositeOperation = 'lighter';
+      }
+      if (i === 0 || (hot && !waypoint)) {
         c.globalAlpha = 0.72;
         c.strokeStyle = colors[n.kind];
         c.lineWidth = 1;
@@ -388,7 +452,7 @@ class Renderer {
     }
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
-    this.type(z);
+    this.type(z, route);
     if (hover >= 0 && !this.tags.get(hover)?.show) {
       const el = this.tooltip,
         node = nodes[hover],
@@ -402,7 +466,7 @@ class Renderer {
     // the lettering free of bright dots and crossing edges.
     c.globalCompositeOperation = 'destination-out';
     for (const [i, t] of this.tags) {
-      if (!t.show || nodes[i].hop > 1) continue;
+      if (!t.show || (nodes[i].hop > 1 && !(route && t.hot))) continue;
       c.save();
       c.translate(t.left + t.w / 2, t.top + t.h * 0.5);
       c.scale(t.w * 0.82, t.h * 0.85);
@@ -415,7 +479,7 @@ class Renderer {
     }
     c.globalCompositeOperation = 'source-over';
   }
-  type(zoom) {
+  type(zoom, route) {
     const {
       points: p,
       scene: { nodes },
@@ -493,11 +557,13 @@ class Renderer {
         t: Math.min(y - 12, top - 3),
         b: Math.max(y + 10, top + labelH),
       });
-      const opacity = hot
-        ? 1
-        : (far ? clamp(0.55 + (zoom - 1) * 0.32, 0.28, 0.93) : 1) *
-          (hover >= 0 && i && !this.adjacent[hover].has(i) ? 0.59 : 1);
-      const blur = far && !hot ? clamp((1.47 - zoom) * 1.34, 0, 1.7) : 0;
+      const traced = route?.includes(i) && !hub;
+      const opacity =
+        hot || traced
+          ? 1
+          : (far ? clamp(0.55 + (zoom - 1) * 0.32, 0.28, 0.93) : 1) *
+            (hover >= 0 && i && !this.adjacent[hover].has(i) ? 0.59 : 1);
+      const blur = far && !hot && !traced ? clamp((1.47 - zoom) * 1.34, 0, 1.7) : 0;
       const el = tag.btn;
       el.style.transform = 'translate(' + left + 'px,' + top + 'px)';
       if (tag.opacity !== opacity) el.style.opacity = opacity;

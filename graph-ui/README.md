@@ -24,6 +24,7 @@ The server binds to IPv4 loopback. Use `--port 8766` for a second instance. A li
 ## Explore
 
 - Select a star or title to bring it into focus. Select the central title to read its contents and see **every** direct link. Select a message to read the prompt and reply.
+- Hover over a node or move keyboard focus to its label to trace a shortest path in coral. On touchscreens, hold for 300 ms and release to preview without entering. Direct neighbors keep their usual highlight. A hollow coral marker represents a step outside the sampled scene.
 - Start with **Multivariable Calculus → Gradients**. Open a source block, then follow a different linked thread or its enclosing session. The left level selector lists all nodes of that kind. It moves to the bottom on phones.
 - Drag to pan, pinch or scroll to zoom, and use the crosshair or **0** to recenter. The back arrow or **Esc** restores the previous camera. The logo returns home.
 - **/** searches titles, notes, prompts and replies. **Enter** opens the first match. Arrow keys pan and **+** and **−** zoom. The settings menu controls mist, distant labels and reduced motion.
@@ -36,6 +37,7 @@ The layout encodes navigation distance and hierarchy. Euclidean distance is not 
 
 I reviewed [cosmos.gl v3](https://openjsf.org/blog/cosmos-gl-v3), [Sigma v4](https://www.sigmajs.org/concepts/styles-and-primitives/) and [Graphistry's edge renderer](https://www.graphistry.com/blog/graphistry-2-53-0-large-graph-visualization-at-10-million-edges). The key choices here were to keep connections visible during gestures, batch similar strokes and avoid running a continuous layout. A bounded, text-first neighborhood fits a smaller rendering pipeline.
 
+- Paths count each link once in either direction. The search expands the full adjacency index by breadth-first layers only when needed, caches predecessors per scene and prefers a fully drawn route on ties.
 - Rust in `src/lib.rs` owns deterministic placement, depth projection, viewport culling, picking and the density texture. It shares a packed buffer with JavaScript.
 - Canvas 2D draws batched curved links, cached glow sprites and a separate static sky. DOM buttons provide accessible text with collision checks. The camera sleeps once motion settles. The mist transition uses transient compositor layers.
 - Live mode loads topology and short labels. The server keeps the full records and returns bodies on demand. While the page is visible, the sidecar checks file metadata about every 800 ms. A change reparses affected files and compares the assembled index. Server-sent events carry deltas. A reconnect resynchronizes the index. An unrelated update skips repainting the graph.

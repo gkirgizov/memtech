@@ -63,3 +63,73 @@ test('actual scene and Rust ABI', async (t) => {
     assert.ok(s.nodes.every((_, i) => points[12 * i + 11] === 0));
   }
 });
+
+function pathFixture(names, pairs) {
+  const g = new Memory();
+  g.apply({
+    nodes: Object.fromEntries([...names].map((id) => [id, { kind: 'thread', title: id }])),
+    links: pairs.map(([a, b]) => [a, b, 'provenance']),
+  });
+  return g;
+}
+
+test('only indirect paths are accented, even if a direct edge was sampled out of the first ring', () => {
+  // c is placed under b by sampling but has a direct edge to a.
+  const g = pathFixture('abcde', ['ab', 'bc', 'ac', 'cd']);
+  const { nodes, paths } = g.scene('a', 1);
+  assert.equal(nodes[2].hop, 2);
+  for (const id of ['a', 'b', 'c', 'e', 'missing']) assert.equal(paths.to(id), null);
+  assert.deepEqual(Array.from(paths.to('d')), [0, 2, 3]);
+  assert.equal(paths.to('d'), paths.to('d'));
+});
+
+test('prefer drawable shortest paths and accept a strictly shorter off-scene shortcut', () => {
+  const g = pathFixture('abcdex', ['ab', 'ax', 'bc', 'cd', 'de', 'xe']);
+  const s = g.scene('a', 1);
+  assert.deepEqual(Array.from(s.paths.to('e')), [0, -1, 4]);
+  assert.deepEqual(Array.from(s.paths.to('c')), [0, 1, 2]);
+  g.apply({ nodes: {}, links: [], unlinked: [['x', 'e', 'provenance']] });
+  assert.deepEqual(Array.from(g.scene('a', 1).paths.to('e')), [0, 1, 2, 3, 4]);
+  // a-x-y-e is discovered first without the visibility tie-break. Only
+  // a-b-c-d-e fits in the scene, so choose the visible route a-c-d-e.
+  const tie = pathFixture('abcdexy', ['ab', 'ax', 'ac', 'bc', 'cd', 'de', 'xy', 'ye']);
+  assert.deepEqual(Array.from(tie.scene('a', 1).paths.to('e')), [0, 2, 3, 4]);
+});
+
+test('trace distances agree with a full BFS including reverse links and capped branches', (t) => {
+  if (!fs.existsSync(path.join(__dirname, '../snapshots/beam-1m-c6.json.gz')))
+    return t.skip('Generate the snapshot first');
+  const g = new Memory();
+  g.apply(JSON.parse(zlib.gunzipSync(read('snapshots/beam-1m-c6.json.gz'))));
+  for (const root of [
+    g.home,
+    'c6/Gradients',
+    g.first('block'),
+    g.first('session'),
+    g.first('message'),
+  ]) {
+    const distance = new Map([[root, 0]]);
+    for (const [a, d] of distance)
+      for (const b of g.adj.get(a).keys()) {
+        if (!distance.has(b)) distance.set(b, d + 1);
+      }
+    for (const limit of [6, 12]) {
+      const scene = g.scene(root, limit);
+      for (const [i, n] of scene.nodes.entries()) {
+        const route = scene.paths.to(n.id);
+        if (distance.get(n.id) <= 1) {
+          assert.equal(route, null);
+          continue;
+        }
+        assert.equal(route.length - 1, distance.get(n.id));
+        assert.equal(route[0], 0);
+        assert.equal(route.at(-1), i);
+        for (let j = 1; j < route.length; j++) {
+          const a = scene.nodes[route[j - 1]],
+            b = scene.nodes[route[j]];
+          if (a && b) assert.ok(g.adj.get(a.id).has(b.id));
+        }
+      }
+    }
+  }
+});

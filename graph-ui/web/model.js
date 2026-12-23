@@ -13,6 +13,43 @@ const colors = {
 const capitalize = (s) => s[0].toUpperCase() + s.slice(1);
 const plural = (n, name) => n.toLocaleString('en-US') + ' ' + name + (n === 1 ? '' : 's');
 
+// The layout's parent links are sampled. A shorter route can cross an unsampled
+// neighbor. Expand the full, undirected graph one BFS layer at a time on demand.
+class FocusPaths {
+  constructor(adj, root, indices) {
+    this.adj = adj;
+    this.root = root;
+    this.indices = indices;
+    this.parent = new Map([[root, null]]);
+    this.frontier = [[root], []];
+  }
+
+  to(id) {
+    if (id === this.root || this.adj.get(this.root).has(id) || !this.indices.has(id)) return null;
+    if (this.last === id) return this.route;
+    while (!this.parent.has(id)) {
+      const next = [[], []];
+      // Within the same distance visit fully drawn routes before hidden ones.
+      for (const [hidden, layer] of this.frontier.entries()) {
+        for (const src of layer) {
+          for (const dst of this.adj.get(src).keys()) {
+            if (this.parent.has(dst)) continue;
+            this.parent.set(dst, src);
+            next[hidden || !this.indices.has(dst) ? 1 : 0].push(dst);
+          }
+        }
+      }
+      this.frontier = next;
+      if (!next[0].length && !next[1].length) return null;
+    }
+    const route = [];
+    for (let k = id; k !== null; k = this.parent.get(k)) route.push(this.indices.get(k) ?? -1);
+    this.last = id;
+    this.route = route.reverse();
+    return this.route;
+  }
+}
+
 class Memory {
   nodes = new Map();
   adj = new Map();
@@ -108,7 +145,7 @@ class Memory {
         if (i < j) edges.push({ i, j, kind, branch: nodes[j].parent === i });
       }
     }
-    return { nodes, edges };
+    return { nodes, edges, paths: new FocusPaths(this.adj, key, seen) };
   }
 
   async search(query, kind, offline) {
