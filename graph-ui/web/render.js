@@ -45,7 +45,7 @@ class Renderer {
     this.ctx = this.canvas.getContext('2d');
     this.labels = document.getElementById('labels');
     this.fog = document.getElementById('mist');
-    this.glows = Object.fromEntries(Object.entries(colors).map(([k, col]) => [k, glowSprite(col)]));
+    this.glows = new Map();
     this.base = kernel.memory.grow(4) * 65536;
     this.points = new Float32Array(kernel.memory.buffer, this.base, 1700 * stride);
     this.cloudBase = this.base + 2 * 65536;
@@ -127,11 +127,14 @@ class Renderer {
   }
   setScene(scene) {
     this.scene = scene;
+    for (const { color } of scene.styles?.values() || []) {
+      if (!this.glows.has(color)) this.glows.set(color, glowSprite(color));
+    }
     this.hover = -1;
     this.place();
   }
   place() {
-    const { nodes, edges } = this.scene;
+    const { nodes, edges, styles } = this.scene;
     if (nodes.length * stride > this.points.length) throw Error('Scene exceeds projection buffer');
     const p = this.points;
     if (!nodes.length) {
@@ -145,7 +148,7 @@ class Renderer {
       p[k] = n.parent;
       p[k + 1] = n.hop;
       p[k + 2] = seed(n.id);
-      const above = n.hop === 1 && levels.indexOf(n.kind) < levels.indexOf(nodes[0].kind);
+      const above = n.hop === 1 && styles.get(n.kind).depth < styles.get(nodes[0].kind).depth;
       p[k + 3] = (above ? -1 : 1) * Math.min(1, Math.sqrt(n.degree / 17));
     }
     this.k.layout(this.base, nodes.length, this.w, this.h);
@@ -158,9 +161,9 @@ class Renderer {
     const next = new Map();
     const candidates = nodes
       .map((n, i) => i)
-      .filter((i) => nodes[i].hop <= 2 || (nodes[i].kind !== 'message' && nodes[i].kind !== 'block'));
+      .filter((i) => nodes[i].hop <= 2 || styles.get(nodes[i].kind).prominent);
     candidates.sort((a, b) => {
-      const rank = (n) => (n.hop < 2 ? n.hop : n.kind === 'thread' ? 2 : n.kind === 'theme' ? 3 : 4);
+      const rank = (n) => (n.hop < 2 ? n.hop : styles.get(n.kind).prominent ? 2 : 4);
       return rank(nodes[a]) - rank(nodes[b]);
     });
     // Only a bounded set of semantic labels is measured. Measurements are reused
@@ -169,17 +172,12 @@ class Renderer {
       const n = nodes[i];
       const btn = this.tags.get(i)?.btn || document.createElement('button');
       const hub = i === 0;
-      const title =
-        n.kind === 'block' && n.hop < 2
-          ? n.preview || n.title
-          : n.kind === 'theme'
-            ? n.title.replace(/ Concepts$/, '')
-            : n.title;
+      const title = n.hop > 1 ? n.title : n.name;
       btn.className =
         'label' +
         (hub ? ' hub' : n.hop > 1 ? ' far' : '') +
         (hub && title.length > 35 ? ' excerpt' : '');
-      btn.style.setProperty('--tone', colors[n.kind]);
+      btn.style.setProperty('--tone', this.scene.styles.get(n.kind).color);
       if (!hub && title.length > 27) btn.classList.add('long');
       btn.style.maxWidth =
         (hub
@@ -194,12 +192,7 @@ class Renderer {
       btn.setAttribute('aria-label', (hub ? 'Inspect ' : 'Explore ') + n.title);
       if (hub) {
         const small = document.createElement('small');
-        let detail = plural(n.degree, 'link');
-        if (n.kind === 'theme') detail = plural(n.degree, 'thread');
-        if (n.kind === 'session') detail = plural(n.degree, 'block');
-        if (n.kind === 'message') detail = 'Read exchange';
-        if (n.kind === 'block') detail = n.title;
-        small.textContent = capitalize(n.kind) + '  ·  ' + detail;
+        small.textContent = styles.get(n.kind).label + '  ·  ' + this.scene.caption;
         btn.append(small);
       }
       btn.style.visibility = 'hidden';
@@ -338,7 +331,7 @@ class Renderer {
             ? e.branch
               ? 4
               : 3
-            : e.kind === 'child' && e.branch
+            : e.branch && !this.scene.styles.get(nodes[e.j].kind).prominent
               ? 2
               : e.branch
                 ? 1
@@ -420,11 +413,11 @@ class Renderer {
       const fade = active && !hot && !waypoint && !active.has(i) && i !== 0 ? 0.41 : 1;
       const clarity = clamp(1 - Math.abs(depth) * 0.91 + (z - 1) * 0.19, 0.1, 1);
       c.globalAlpha = fade * (hot || waypoint ? 1 : clarity);
-      const sprite = this.glows[n.kind];
+      const sprite = this.glows.get(this.scene.styles.get(n.kind).color);
       const g = r * (hot ? 16 : n.hop < 2 ? 14 : 9);
       c.drawImage(sprite, x - g, y - g, 2 * g, 2 * g);
       if (n.hop > 1 && !hot && !waypoint) c.globalAlpha *= clarity;
-      c.fillStyle = colors[n.kind];
+      c.fillStyle = this.scene.styles.get(n.kind).color;
       c.beginPath();
       c.arc(x, y, r, 0, 2 * Math.PI);
       c.fill();
@@ -439,7 +432,7 @@ class Renderer {
       }
       if (i === 0 || (hot && !waypoint)) {
         c.globalAlpha = 0.72;
-        c.strokeStyle = colors[n.kind];
+        c.strokeStyle = this.scene.styles.get(n.kind).color;
         c.lineWidth = 1;
         c.beginPath();
         c.arc(x, y, r + 8, 0, 2 * Math.PI);
@@ -457,7 +450,7 @@ class Renderer {
       const el = this.tooltip,
         node = nodes[hover],
         k = hover * stride;
-      el.textContent = capitalize(node.kind) + '  ·  ' + (node.preview || node.title);
+      el.textContent = this.scene.styles.get(node.kind).label + '  ·  ' + (node.preview || node.title);
       el.hidden = false;
       el.style.left = clamp(p[k + 8], 125, w - 125) + 'px';
       el.style.top = clamp(p[k + 9] - 18, 90, h - 20) + 'px';
@@ -499,7 +492,7 @@ class Renderer {
         hub = !i;
       const x = p[k + 8],
         y = p[k + 9];
-      const semantic = n.kind === 'thread' || n.kind === 'theme';
+      const semantic = this.scene.styles.get(n.kind).prominent;
       const labelW = tag.w,
         labelH = tag.h;
       let left = x - labelW / 2;

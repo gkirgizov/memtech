@@ -92,10 +92,10 @@ function updateChrome() {
   $('path').hidden = !path;
   $('ancestor').textContent = path?.title || '';
   $('depth').replaceChildren();
-  for (const kind of levels) {
+  for (const kind of memory.levels) {
     if (!memory.counts[kind]) continue;
-    const level = button(capitalize(kind), () => browse(kind), 'level');
-    level.style.setProperty('--tone', colors[kind]);
+    const level = button(memory.style(kind).label, () => browse(kind), 'level');
+    level.style.setProperty('--tone', memory.style(kind).color);
     level.classList.toggle('active', kind === active?.kind);
     if (active?.kind === kind) level.setAttribute('aria-current', 'true');
     level.title = 'Browse ' + plural(memory.counts[kind], kind);
@@ -112,7 +112,16 @@ function install(key, refresh = false, restore = null) {
   );
   // A live change outside the current neighborhood only changes the counters.
   const signature = JSON.stringify([
-    scene.nodes.map((n) => [n.id, n.degree, n.title, n.preview, n.parent]),
+    scene.caption,
+    scene.nodes.map((n) => [
+      n.id,
+      n.kind,
+      n.degree,
+      n.title,
+      n.name,
+      n.parent,
+      memory.style(n.kind).depth,
+    ]),
     scene.edges,
   ]);
   if (refresh && signature === canvasKey) {
@@ -140,6 +149,7 @@ function ingest(delta) {
   }
   const visibleChange =
     delta.reset ||
+    delta.schema ||
     !focusId ||
     renderer.scene.nodes.some(
       (n) => delta.nodes[n.id] || !memory.nodes.has(n.id) || memory.adj.get(n.id).size !== n.degree,
@@ -183,8 +193,8 @@ async function go(id, mode = 'push', restore = null) {
     y = innerHeight * 0.458;
   const vx = was < 0 ? 0 : renderer.points[k + 8] - x;
   const vy = was < 0 ? 0 : renderer.points[k + 9] - y;
-  const previous = levels.indexOf(memory.nodes.get(old)?.kind);
-  const incoming = levels.indexOf(memory.nodes.get(id)?.kind);
+  const previous = memory.style(memory.nodes.get(old)?.kind)?.depth ?? 0;
+  const incoming = memory.style(memory.nodes.get(id).kind).depth;
   const back = previous > incoming || (previous === incoming && mode !== 'push');
   const scale = back ? 0.71 : 1.72;
   const from = { transform: 'translate(0px,0px) scale(1)', opacity: 1, filter: 'blur(0px)' };
@@ -197,7 +207,7 @@ async function go(id, mode = 'push', restore = null) {
         dy = clamp(vy, -y, y);
       const duration = 575;
       const beacon = $('beacon');
-      beacon.style.color = colors[memory.nodes.get(id).kind];
+      beacon.style.color = memory.style(memory.nodes.get(id).kind).color;
       beacon.animate(
         [
           { opacity: 0.8, transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.62)' },
@@ -249,7 +259,7 @@ async function go(id, mode = 'push', restore = null) {
       install(focusId, true);
     }
   }
-  if (memory.nodes.get(focusId)?.kind === 'message') detail();
+  if (memory.style(memory.nodes.get(focusId)?.kind)?.exchange) detail();
 }
 function back() {
   if (traveling) return;
@@ -277,16 +287,16 @@ function openPanel(view) {
 function row(n, hint = '') {
   const b = button('', () => go(n.id), 'row');
   const dot = add('i', '', 'dot', b);
-  dot.style.setProperty('--tone', colors[n.kind]);
-  add('span', n.kind === 'block' && n.preview ? n.preview : n.title, '', b);
-  if (n.kind === 'block' && n.preview) hint = n.title;
-  add('small', hint || capitalize(n.kind), '', b);
+  dot.style.setProperty('--tone', memory.style(n.kind).color);
+  add('span', n.preview || n.title, '', b);
+  if (n.preview) hint = n.title;
+  add('small', hint || memory.style(n.kind).label, '', b);
   return b;
 }
 function browse(kind = '') {
   openPanel('browse');
   selectedKind = kind;
-  add('h2', kind ? capitalize(kind) + 's' : 'Search graph');
+  add('h2', kind ? memory.style(kind).plural : 'Search graph');
   const field = add('input', '');
   field.id = 'filter';
   field.type = 'search';
@@ -346,15 +356,15 @@ async function detail() {
   const version = queryVersion;
   const meta = add(
     'div',
-    capitalize(current.kind) + (current.date ? '  ·  ' + current.date : ''),
+    memory.style(current.kind).label + (current.date ? '  ·  ' + current.date : ''),
     'meta',
   );
-  meta.style.setProperty('--tone', colors[current.kind]);
-  add('h2', current.kind === 'message' ? 'Exchange' : current.preview || current.title);
+  meta.style.setProperty('--tone', memory.style(current.kind).color);
+  add('h2', memory.style(current.kind).exchange ? 'Exchange' : current.preview || current.title);
   try {
     const info = offline ? current : await api('detail', { id: current.id });
     if (version !== queryVersion) return;
-    const message = info.kind === 'message';
+    const message = memory.style(info.kind).exchange;
     if (message) {
       add('h3', 'Prompt');
       add('p', info.text);
@@ -365,22 +375,9 @@ async function detail() {
     }
     const adj = memory.adj.get(current.id);
     const buckets = new Map();
-    for (const [id, rel] of adj) {
+    for (const id of adj.keys()) {
       const n = memory.nodes.get(id);
-      const title =
-        rel === 'provenance'
-          ? n.kind === 'thread'
-            ? 'Linked threads'
-            : 'Source blocks'
-          : rel === 'member'
-            ? n.kind === 'theme'
-              ? 'Themes'
-              : 'Threads'
-            : n.kind === 'block'
-              ? 'Blocks'
-              : n.kind === 'session'
-                ? 'Session'
-                : 'Messages';
+      const title = memory.style(n.kind).plural;
       if (!buckets.has(title)) buckets.set(title, []);
       buckets.get(title).push(n);
     }
@@ -396,8 +393,8 @@ async function detail() {
       }
       more();
     }
-    if (info.text && info.kind === 'thread') {
-      add('h3', 'Topic notes');
+    if (info.text && !message && !info.preview) {
+      add('h3', memory.style(info.kind).body || 'Notes');
       add('p', info.text);
     }
     panel.scrollTop = scroll;

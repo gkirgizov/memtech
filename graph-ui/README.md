@@ -68,3 +68,13 @@ cargo test --offline
 node --test tests/model.test.cjs
 ../.venv/bin/python -m pytest -q tests
 ```
+
+## Projection model
+
+The viewer discovers levels from the kinds actually present. It reads each source link as parent → child for ordering and keeps a separate undirected index for exploration and shortest paths. Multiple parents, skipped tiers, isolated nodes and parallel branches are allowed. A cycle gets a deterministic display order. A cyclic relation has no unique depth.
+
+The optional `schema` on an initial graph supplies display hints under `levels[kind]`, an `anchor` kind for evidence, and `crossLinks` for relations that should not impose hierarchy. Plain nodes need only a kind and title. The Python adapter formats memtech payloads and supplies its hints in `schema()`. Extra kinds use their item text and a stable color. A schema change can accompany a live patch.
+
+`Memory.project(kind)` returns all nodes of that kind, including isolates. Each node has a set of distinct supporting records. By default a non-leaf uses reachable leaves and a leaf uses its parents. An explicit evidence kind overrides the graph anchor. Descendant and ancestor comparisons use all directed paths. Comparisons across parallel branches follow shortest paths in the type graph. A deleted level needs surviving source links to convey the relationships that remain.
+
+For memtech, themes and threads share source blocks, sessions and blocks share threads, and messages share a block. The evidence weight is the size of the intersection divided by the size of the union (Jaccard). Direct links are kept separately. A level projection never adds inferred edges to the underlying graph. Very common records shared by more than 64 visible nodes generate a sparse set of candidate pairs. Pair inspection always computes the exact supporting records.

@@ -152,3 +152,19 @@ def test_stream_updates_and_heartbeat(tmp_path):
     packets = [json.loads(f[6:]) for f in frames.split(b"\n\n") if f.startswith(b"data: ")]
     assert [packet["reset"] for packet in packets] == [True, False]
     assert "c1saaaa_0" in packets[1]["nodes"]
+
+
+def test_unrecognized_kind_uses_plain_payload():
+    from graph import project
+
+    g = SimpleNamespace(
+        kind=["chapter"],
+        ids=["ch1"],
+        item=["A new tier"],
+        date=[""],
+        edges={},
+        of_kind=lambda name: [],
+    )
+    nodes, links = project(g)
+    assert nodes["ch1"].title == "A new tier"
+    assert links == []

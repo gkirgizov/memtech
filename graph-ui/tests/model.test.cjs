@@ -133,3 +133,112 @@ test('trace distances agree with a full BFS including reverse links and capped b
     }
   }
 });
+
+test('projections deduplicate evidence, preserve direct links, and survive inserting or removing levels', () => {
+  const graph = new Memory();
+  const add = (id, kind) => [id, { kind, title: id }];
+  graph.apply({
+    schema: { anchor: 'note', crossLinks: ['seeAlso'] },
+    nodes: Object.fromEntries([
+      add('A', 'domain'),
+      add('B', 'domain'),
+      add('C', 'domain'),
+      add('x', 'cluster'),
+      add('y', 'cluster'),
+      add('1', 'note'),
+      add('2', 'note'),
+      add('3', 'note'),
+    ]),
+    links: [
+      ['A', 'x'],
+      ['A', 'y'],
+      ['B', 'x'],
+      ['x', '1'],
+      ['y', '1'],
+      ['y', '2'],
+      ['B', '3'],
+    ]
+      .map(([a, b]) => [a, b, 'part'])
+      .concat([
+        ['A', 'C', 'sibling'],
+        ['C', '1', 'seeAlso'],
+      ]),
+  });
+  assert.deepEqual(Array.from(graph.levels), ['domain', 'cluster', 'note']);
+  const first = graph.project('domain');
+  assert.equal(first.ids.length, 3);
+  assert.deepEqual(Array.from(first.between('A', 'B').evidence), ['1']);
+  assert.equal(first.between('A', 'B').weight, 1 / 3);
+  assert.equal(first.between('A', 'C').direct, 'sibling');
+  assert.equal(first.between('C', 'B'), null);
+  assert.equal(first.edges().length, 2);
+  assert.ok(/^#[0-9a-f]{6}$/i.test(graph.style('cluster').color));
+  graph.apply({
+    nodes: { z: { kind: 'shelf', title: 'Shelf' } },
+    links: [
+      ['A', 'z', 'part'],
+      ['z', 'x', 'part'],
+    ],
+    unlinked: [['A', 'x', 'part']],
+  });
+  assert.deepEqual(Array.from(graph.levels), ['domain', 'shelf', 'cluster', 'note']);
+  assert.equal(graph.project('domain').between('A', 'B').weight, 1 / 3);
+  graph.apply({ nodes: {}, removed: ['z'], links: [['A', 'x', 'part']] });
+  assert.equal(graph.style('shelf'), undefined);
+  assert.equal(graph.project('domain').between('A', 'B').weight, 1 / 3);
+  graph.apply({ nodes: {}, removed: ['1', '2', '3'], links: [] });
+  assert.equal(graph.project('domain').between('A', 'B').weight, 1 / 2);
+  assert.equal(graph.project('note'), null);
+});
+
+test('plain graphs allow cycles, isolated levels, sibling overlap and live retyping', () => {
+  const g = new Memory();
+  g.apply({
+    nodes: {
+      a: { kind: 'box', title: 'A' },
+      b: { kind: 'page', title: 'B' },
+      c: { kind: 'page', title: 'C' },
+    },
+    links: [
+      ['a', 'b', 'owns'],
+      ['a', 'c', 'owns'],
+    ],
+  });
+  assert.equal(g.project('page').between('b', 'c').weight, 1);
+  g.apply({
+    nodes: { d: { kind: 'topic', title: 'D' } },
+    links: [
+      ['b', 'd', 'tags'],
+      ['d', 'a', 'cycle'],
+    ],
+  });
+  for (const kind of g.levels) assert.ok(g.project(kind));
+  g.apply({
+    nodes: { d: { kind: 'tag', title: 'D' } },
+    links: [],
+    unlinked: [
+      ['b', 'd', 'tags'],
+      ['d', 'a', 'cycle'],
+    ],
+  });
+  assert.equal(g.project('tag').ids.length, 1);
+  assert.equal(g.project('topic'), null);
+});
+
+test('real theme similarities use distinct provenance blocks, including the weakest overlap', (t) => {
+  if (!fs.existsSync(path.join(__dirname, '../snapshots/beam-1m-c6.json.gz')))
+    return t.skip('Generate the snapshot first');
+  const g = new Memory();
+  g.apply(JSON.parse(zlib.gunzipSync(read('snapshots/beam-1m-c6.json.gz'))));
+  const themes = g.project('theme');
+  assert.equal(themes.edges().length, 10);
+  assert.equal(themes.basis, 'block');
+  const weak = themes.between('c6/theme/Coordinate Systems', 'c6/theme/Vector Calculus');
+  assert.equal(weak.evidence.length, 2);
+  assert.equal(weak.weight, 2 / 40);
+  assert.equal(themes.between(g.home, 'c6/theme/Theorems and Applications').evidence.length, 29);
+  assert.equal(g.project('thread').ids.length, 27);
+  assert.equal(g.project('session').basis, 'thread');
+  assert.equal(g.project('message').basis, 'block');
+  assert.equal(g.links, 1309);
+});

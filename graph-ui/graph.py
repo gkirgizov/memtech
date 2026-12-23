@@ -13,6 +13,20 @@ HERE = Path(__file__).resolve().parent
 SNAPSHOT = HERE / "snapshots" / "beam-1m-c6.json.gz"
 
 
+def schema():
+    """Adapter hints, independent of which kinds are present or how they are nested."""
+    return {
+        "anchor": "block",
+        "levels": {
+            "theme": dict(color="#ffcf84", prominent=True, trim=" Concepts", countChildren=True),
+            "thread": dict(color="#94d8ff", prominent=True, body="Topic notes"),
+            "session": dict(color="#88e6c8", evidence="thread", countChildren=True),
+            "block": dict(color="#bba6ff", evidence="thread"),
+            "message": dict(color="#bed2e7", evidence="block", exchange=True),
+        },
+    }
+
+
 def shorten(text, size=62):
     clean = " ".join(text.split())
     if len(clean) <= size:
@@ -71,19 +85,22 @@ def project(g):
             msg = g.payload[i]
             node = Node(kind, shorten(msg.text or msg.reply), day, msg.text, msg.reply)
         elif kind == "theme":
-            node = Node(kind, key.split("/theme/", 1)[1])
+            node = Node(kind, key.split("/theme/", 1)[-1])
         elif kind == "thread":
             topic = g.payload[i]
-            notes = "\n\n".join(r["fact"] for r in topic.facts)
-            node = Node(kind, topic.title, day, notes)
+            body = "\n\n".join(r["fact"] for r in topic.facts)
+            node = Node(kind, topic.title, day, body)
         elif kind == "session":
             node = Node(kind, date_label(day) or key, day)
-        else:
+        elif kind == "block":
             first = g.index[key.removeprefix("block:")]
             start = g.payload[first].position + 1
             prompt = g.payload[first].text
             preview = excerpt(notes.get(g.ids[first]) or prompt, day)
             node = Node(kind, f"{date_label(day)} · #{start}", day, g.item[i], preview=preview)
+        else:
+            # New kinds work with a plain item until a richer payload adapter is available.
+            node = Node(kind, shorten(g.item[i] or key), day, g.item[i])
         nodes[key] = node
     return nodes, links
 
@@ -102,7 +119,7 @@ def snapshot():
     q = next(q for q in beam.load("1m", 6) if build.conv_key(q) == "c6")
     g = build.build(variant, "c6", q, read("ledger"), [], arrays.Numpy(), read("themes"))
     nodes, links = project(g)
-    obj = {"nodes": {k: asdict(n) for k, n in nodes.items()}, "links": links}
+    obj = {"schema": schema(), "nodes": {k: asdict(n) for k, n in nodes.items()}, "links": links}
     SNAPSHOT.parent.mkdir(exist_ok=True)
     tmp = SNAPSHOT.with_suffix(".tmp")
     tmp.write_bytes(gzip.compress(json.dumps(obj, ensure_ascii=False).encode(), mtime=0))
@@ -195,6 +212,7 @@ class Graph:
             if before.get(k) != n
         }
         return dict(
+            **({"schema": schema()} if old is None else {}),
             reset=old is None,
             nodes=nodes,
             removed=list(before.keys() - self.nodes.keys()),
