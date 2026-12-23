@@ -27,6 +27,7 @@ The server binds to IPv4 loopback. Use `--port 8766` for a second instance. A li
 - Hover over a node or move keyboard focus to its label to trace a shortest path in coral. On touchscreens, hold for 300 ms and release to preview without entering. Direct neighbors keep their usual highlight. A hollow coral marker represents a step outside the sampled scene.
 - Start with **Multivariable Calculus → Gradients**. Open a source block, then follow a different linked thread or its enclosing session. Choose **Themes** on the left (at the bottom on phones) to pull back and see the whole level.
 - In **Themes**, hover over a line to preview the shared source blocks and their overlap. Select the line to inspect the two endpoints and open any supporting record. Choose **Threads** to bring the faint stars into the foreground. Select any star or visible label to enter its neighborhood, including the faint records from other levels. The dataset menu lists every item at the current level.
+- On a level map press **G**, or switch **Group related nodes** in View settings, to compare the grouped and original layouts in place. Grouping starts on. The choice lasts for this page session and leaves the focus layout, zoom and history intact.
 - Drag to pan, pinch or scroll to zoom, and use the crosshair or **0** to recenter. The back arrow or **Esc** restores the previous camera. The logo returns home.
 - **/** searches titles, notes, prompts and replies. **Enter** opens the first match. Use **[** and **]** to step through on-screen stars, including unlabeled ones, and **Enter** to explore. Arrow keys pan and **+** and **−** zoom. The settings menu controls mist, distant labels and reduced motion.
 
@@ -36,7 +37,13 @@ The demo uses conversation 6 of BEAM 1M and the repository's existing theme and 
 
 Focus uses a radial layout. Immediate neighbors occupy a staggered ellipse. Deeper points fan out from their first discovered parent, with offsets seeded by node ID. Distance on screen does not measure similarity. The first ring is capped at 12 labels on desktop and 6 on narrow screens. A breadth-first traversal interleaves branches for up to four hops and 1,633 points. Cross-links among those points are retained. The index and inspector provide access to nodes outside the current projection.
 
-All level maps use one persistent layout. For nodes without a positioned parent, a small level (up to seven nodes) starts on a ring and larger levels use a golden-angle spiral. Children start near the centroid of their parents. A spatial hash checks local spacing, with a wider search in crowded regions. Projected links do not move the nodes. Surviving IDs keep their positions through updates. Map transitions interpolate the projected screen positions and radii of shared records. At high zoom or after a long pan, switching levels refits the map. Back restores the original framing. Reduced motion skips the transition.
+All level maps share positions. Small levels start unparented nodes on a ring, and larger ones start them on a golden-angle spiral. Children start near their parents’ centroid. Large sibling groups spread over a disk. A spatial hash checks local spacing. These seeds are also the original layout available with **G**.
+
+The default layout refines each level in hierarchy order. The strongest direct and shared-evidence links act as springs. Direct links get full strength. For shared records the strength is squared Jaccard overlap relative to the strongest overlap in the level. Greedy matching combines strongly linked peers, solves the smaller graph, then refines the individual positions. Tethers limit travel from the initial hierarchy placement. A local repulsion pass helps keep nearby labels legible. Map distance is a cue, and the link inspector gives the exact evidence.
+
+The grouped layout is computed on demand. Rust runs at most 42 iterations per refinement in a separate instance of the same Wasm module. No force simulation runs while panning or at rest. Surviving records stay pinned on live updates. New records settle around them, and changes to links appear immediately. Reload the page to recompute the full layout after major changes to existing relationships.
+
+Map transitions interpolate the projected screen positions and radii of shared records. At high zoom or after a long pan, switching levels refits the map. Back restores the original framing. Reduced motion skips the transition.
 
 On dense maps each node contributes its strongest two or three projected connections, with distance breaking ties. Small levels show all of them. Direct links survive thinning. Layers above 1,100 records use a grid of representatives that subdivides on zoom. At most 360 neighboring records give depth cues. The level footer counts records in that level and links in the current rendering window.
 
@@ -73,6 +80,8 @@ cargo test --offline
 node --test tests/*.test.cjs
 ../.venv/bin/python -m pytest -q tests
 ```
+
+The snapshot layout test compares the mean length of the top 10% of projected links with the mean distance over all pairs in that level. It includes at least three links and all ties at the cutoff, using normalized map coordinates before camera transforms. This ratio controls for a uniform change in scale. The demo’s message overlaps all have equal weight, so the comparison covers the other four levels.
 
 ## Projection model
 

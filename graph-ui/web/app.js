@@ -2,7 +2,9 @@
 const $ = (id) => document.getElementById(id);
 const offline = document.documentElement.dataset.source === 'snapshot';
 const memory = new Memory();
-const atlas = new Atlas(memory);
+const hierarchy = new Atlas(memory);
+let grouped,
+  atlas = hierarchy;
 let levelKind = null,
   flight = null,
   inspectedPair;
@@ -74,6 +76,8 @@ function paint(now) {
     const linear = clamp((now - flight.start) / flight.duration, 0, 1);
     flight.t = linear * linear * (3 - 2 * linear);
     moving ||= linear < 1;
+    // In-place layout changes have no separate veil animation to await.
+    if (linear === 1 && flight.direction === 0) flight = null;
   } else if (
     levelKind &&
     !traveling &&
@@ -565,6 +569,18 @@ async function detail() {
     if (version === queryVersion) add('p', 'Unable to load this node.');
   }
 }
+// Compare the maps in place. This changes neither navigation history nor zoom.
+function groupRelated(enabled) {
+  if (traveling || !levelKind || enabled === (atlas === grouped)) return;
+  clearHover();
+  stopGlide();
+  atlas = enabled ? grouped : hierarchy;
+  flight = reduce
+    ? null
+    : { old: renderer.capture(), t: 0, start: performance.now(), duration: 460, direction: 0 };
+  install(focusId, false, { ...cam });
+  requestPaint();
+}
 function settings() {
   if (panelView === 'settings') return closePanel();
   openPanel('settings');
@@ -584,6 +600,8 @@ function settings() {
     };
   }
   setting('Mist', 'range', renderer.mist * 100, (c) => (renderer.mist = c.value / 100));
+  if (levelKind)
+    setting('Group related nodes (G)', 'checkbox', atlas === grouped, (c) => groupRelated(c.checked));
   setting('Distant labels', 'checkbox', renderer.distant, (c) => (renderer.distant = c.checked));
   setting('Reduce motion', 'checkbox', reduce, (c) => {
     reduce = c.checked;
@@ -777,6 +795,8 @@ window.onkeydown = (e) => {
     back();
   }
   if (e.key === '0') center();
+  if ((e.key === 'g' || e.key === 'G') && !e.repeat && !panelView && !pointers.size)
+    groupRelated(atlas !== grouped);
   if (e.key === '+' || e.key === '=') zoomAt(1.25);
   if (e.key === '-') zoomAt(0.8);
   if (!panelView && !traveling && !pointers.size && (e.key === '[' || e.key === ']')) {
@@ -828,7 +848,8 @@ document.onvisibilitychange = () => {
 };
 async function start() {
   const bytes = offline ? decode('wasm') : await (await fetch('/space.wasm')).arrayBuffer();
-  const { instance } = await WebAssembly.instantiate(bytes);
+  const { instance, module } = await WebAssembly.instantiate(bytes);
+  grouped = atlas = new Atlas(memory, module);
   renderer = new Renderer(instance.exports);
   const info = offline ? { name: 'BEAM 1M' } : await api('info');
   $('dataset').textContent = info.name;

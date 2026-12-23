@@ -6,9 +6,10 @@ const vm = require('node:vm');
 
 const read = (file) => fs.readFileSync(path.join(__dirname, '../web', file));
 const { Memory, Atlas, Renderer, edgePoint, linkAt, evidenceLabel, stride } = vm.runInNewContext(
-  ['model.js', 'render.js', 'atlas.js'].map(read).join('\n') +
+  ['model.js', 'render.js', 'force.js', 'atlas.js'].map(read).join('\n') +
     '\n({Memory,Atlas,Renderer,edgePoint,linkAt,evidenceLabel,stride})',
 );
+const wasm = new WebAssembly.Module(read('space.wasm'));
 const camera = { x: 0, y: 0, zoom: 1 };
 const node = (kind) => ({ kind, title: kind });
 function fixture() {
@@ -40,7 +41,7 @@ const position = (scene, id) => {
 
 test('surviving locations are stable across projections, insertion, reparenting and removal', () => {
   const graph = fixture(),
-    atlas = new Atlas(graph);
+    atlas = new Atlas(graph, wasm);
   const first = sceneAt(atlas, 'shelf');
   assert.equal(first.count, 3);
   assert.equal(first.edges.length, 1);
@@ -67,7 +68,7 @@ test('surviving locations are stable across projections, insertion, reparenting 
 });
 
 function renderer(w = 1250, h = 800) {
-  const k = new WebAssembly.Instance(new WebAssembly.Module(read('space.wasm'))).exports;
+  const k = new WebAssembly.Instance(wasm).exports;
   const base = k.memory.grow(2) * 65536;
   return Object.assign(Object.create(Renderer.prototype), {
     w,
@@ -84,7 +85,7 @@ function renderer(w = 1250, h = 800) {
 
 test('the same picker and keyboard traversal reach every visible depth in focus and level scenes', () => {
   const graph = fixture(),
-    atlas = new Atlas(graph);
+    atlas = new Atlas(graph, wasm);
   for (const [w, h] of [
     [390, 844],
     [1250, 800],
@@ -126,7 +127,7 @@ test('the same picker and keyboard traversal reach every visible depth in focus 
 
 test('interpolate by identity across reordered arrays, and hit the actual curved edge after Wasm projection', () => {
   const graph = fixture(),
-    atlas = new Atlas(graph);
+    atlas = new Atlas(graph, wasm);
   const r = renderer();
   const draw = (kind) => {
     r.scene = sceneAt(atlas, kind);
@@ -155,7 +156,7 @@ test('interpolate by identity across reordered arrays, and hit the actual curved
 
 test('large levels subdivide on zoom and bound the rendered window, including a high fan-out witness', () => {
   const graph = new Memory(),
-    atlas = new Atlas(graph);
+    atlas = new Atlas(graph, wasm);
   const nodes = { root: node('collection') },
     links = [];
   for (let i = 0; i < 5000; i++) {
@@ -175,5 +176,72 @@ test('large levels subdivide on zoom and bound the rendered window, including a 
     assert.ok(view.nodes.length <= 1700);
     assert.ok(view.edges.length <= view.count * 2);
     assert.ok(view.edges.every((e) => e.count === 1 && e.weight === 1));
+  }
+});
+
+function separation(atlas, kind, pairs) {
+  atlas.layout(kind);
+  const points = atlas.graph.project(kind).ids.map((id) => atlas.positions.get(id));
+  const distance = (i, j) => Math.hypot(points[i].u - points[j].u, points[i].v - points[j].v);
+  let total = 0;
+  for (let i = 0; i < points.length; i++) for (let j = 0; j < i; j++) total += distance(i, j);
+  const overall = (2 * total) / (points.length * (points.length - 1));
+  const strong = pairs.reduce((sum, { i, j }) => sum + distance(i, j), 0) / pairs.length;
+  return { strong, overall, ratio: strong / overall };
+}
+
+test('coarse matching brings linked peers closer while preserving shared coordinates and live pins', () => {
+  const graph = new Memory(),
+    nodes = {},
+    links = [];
+  for (let i = 0; i < 40; i++) nodes['n' + i] = node('peer');
+  for (let i = 0; i < 20; i++) links.push(['n' + i, 'n' + (i + 20), 'related']);
+  graph.apply({ nodes, links });
+  const grouped = new Atlas(graph, wasm);
+  const plain = new Atlas(graph);
+  const pairs = graph.project('peer').edges();
+  const a = separation(plain, 'peer', pairs),
+    b = separation(grouped, 'peer', pairs);
+  assert.ok(b.ratio < a.ratio * 0.8);
+  assert.ok(b.overall > a.overall * 0.7);
+  const first = sceneAt(grouped, 'peer');
+  const fresh = sceneAt(new Atlas(graph, wasm), 'peer');
+  assert.deepEqual(first.nodes, fresh.nodes);
+  graph.apply({ nodes: { next: node('peer') }, links: [['n0', 'next', 'related']] });
+  const after = sceneAt(grouped, 'peer');
+  for (const { id } of first.nodes) assert.deepEqual(position(first, id), position(after, id));
+  assert.ok(position(after, 'next').every((x) => Math.abs(x) <= 0.5));
+  assert.equal(graph.links, 21);
+});
+
+test('strongest real overlaps contract relative to the rest of the map', (t) => {
+  const file = path.join(__dirname, '../snapshots/beam-1m-c6.json.gz');
+  if (!fs.existsSync(file)) return t.skip('Generate the public snapshot first');
+  const graph = new Memory();
+  graph.apply(JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(file))));
+  const a = new Atlas(graph),
+    b = new Atlas(graph, wasm);
+  sceneAt(b, 'theme');
+  assert.equal(b.positions.has(graph.first('message')), false);
+  for (const kind of ['theme', 'thread', 'session', 'block']) {
+    const edges = graph
+      .project(kind)
+      .edges()
+      .sort((x, y) => y.weight - x.weight);
+    const cut = edges[Math.max(3, Math.ceil(edges.length * 0.1)) - 1].weight;
+    const top = edges.filter((e) => e.weight >= cut);
+    const before = separation(a, kind, top),
+      after = separation(b, kind, top);
+    t.diagnostic(
+      kind +
+        ' · ' +
+        top.length +
+        ' strongest links · relative length ' +
+        before.ratio.toFixed(3) +
+        ' → ' +
+        after.ratio.toFixed(3),
+    );
+    assert.ok(after.ratio < before.ratio, kind);
+    assert.ok(after.overall > 0.8 * before.overall, kind);
   }
 });

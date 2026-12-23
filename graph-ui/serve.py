@@ -18,7 +18,7 @@ from urllib.parse import parse_qs, urlsplit
 from graph import HERE, SNAPSHOT, Live, demo, snapshot
 
 WEB = HERE / "web"
-SCRIPTS = ("model.js", "render.js", "atlas.js", "app.js")
+SCRIPTS = ("model.js", "render.js", "force.js", "atlas.js", "app.js")
 
 
 def page(offline=False):

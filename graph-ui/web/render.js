@@ -213,7 +213,7 @@ class Renderer {
       if (!hub && !landmark && title.length > 27) btn.classList.add('long');
       btn.style.maxWidth =
         (landmark
-          ? Math.min(320, this.w * (this.mobile ? 0.35 : 0.23))
+          ? Math.min(320, this.w * (this.mobile ? 0.34 : 0.23))
           : hub
             ? Math.min(this.w * 0.76, 560)
             : this.mobile

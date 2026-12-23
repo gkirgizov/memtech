@@ -1,12 +1,14 @@
 //! Projection kernel. Each instance is owned by one graph canvas. JS lends us
 //! aligned, non-overlapping slices in a reserved tail of linear memory.
-#![no_std]
+#![cfg_attr(target_arch = "wasm32", no_std)]
 
 #[cfg(all(not(test), target_arch = "wasm32"))]
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
     core::arch::wasm32::unreachable()
 }
+
+mod force;
 
 use core::{
     f32::consts::{PI, TAU},

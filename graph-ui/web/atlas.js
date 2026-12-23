@@ -3,95 +3,124 @@
 // Coordinates belong to a record, not to a view. Keep surviving landmarks
 // pinned across live patches. Grow each finer layer around its actual parents.
 class Atlas {
-  constructor(graph) {
+  constructor(graph, module = null) {
+    this.force = module ? new ForceLayout(module) : null;
     this.graph = graph;
     this.positions = new Map();
     this.grids = new Map();
   }
 
-  layout() {
-    const { nodes, levels, adj, out, schema } = this.graph;
-    if (this.revision === levels) return;
-    this.revision = levels;
-    this.grids.clear();
-    const groups = new Map(levels.map((kind) => [kind, []]));
-    for (const [id, n] of nodes) groups.get(n.kind).push(id);
-    for (const [id, p] of this.positions) if (nodes.get(id)?.kind !== p.kind) this.positions.delete(id);
-    for (const [kind, ids] of groups) {
-      // A spatial hash makes spacing local even for dense, irregular tiers.
-      const gap = Math.min(0.22, (ids.length > 60 ? 0.61 : 0.82) / Math.sqrt(ids.length));
-      const bins = new Map();
-      const cell = (x, y) => Math.floor(x / gap) + 100000 * Math.floor(y / gap);
-      const pin = (p) => {
-        const key = cell(p.u, p.v);
-        if (!bins.has(key)) bins.set(key, []);
-        bins.get(key).push(p);
-      };
-      for (const id of ids) if (this.positions.has(id)) pin(this.positions.get(id));
-      for (const [i, id] of ids.entries()) {
-        if (this.positions.has(id)) continue;
-        let u = 0,
-          v = 0,
-          count = 0,
-          siblings = 0;
-        for (const [other, rel] of adj.get(id)) {
-          const parent = this.positions.get(other);
-          if (
-            !parent ||
-            parent.kind === kind ||
-            !out.get(other).has(id) ||
-            schema.crossLinks?.includes(rel)
-          )
-            continue;
-          siblings = Math.max(siblings, out.get(other).size);
-          u += parent.u;
-          v += parent.v;
-          count++;
-        }
-        const rand = rng(seed(id));
-        if (count) {
-          u /= count;
-          v /= count;
-        } else if (ids.length > 1) {
-          const ring = ids.length <= 7;
-          const angle = -2.25 + (ring ? (i * Math.PI * 2) / ids.length : i * 2.39996);
-          const radius = ring ? 0.45 : 0.51 * Math.sqrt((i + 0.5) / ids.length);
-          u = radius * Math.cos(angle);
-          v = radius * Math.sin(angle);
-        }
-        let best = -1,
-          point;
-        const start = rand() * Math.PI * 2;
-        const spread = Math.sqrt(Math.min(ids.length, siblings) / 32);
-        for (let j = 0; j < 32; j++) {
-          const a = start + j * 2.39996;
-          const r =
-            !j && (!count || ids.length === 1)
-              ? 0
-              : gap * (0.59 + 0.43 * Math.sqrt(j)) * Math.max(1, spread);
-          // Fall back to a global candidate if a crowded parent has no
-          // local room. Clipping to a boundary would stack siblings there.
-          if (j === 24 && best > gap * gap * 0.22) break;
-          const x = j < 24 ? u + Math.cos(a) * r : rand() - 0.5;
-          const y = j < 24 ? v + Math.sin(a) * r : rand() - 0.5;
-          if (Math.abs(x) > 0.5 || Math.abs(y) > 0.5) continue;
-          let space = gap * gap;
-          const key = cell(x, y);
-          for (let dy = -1; dy <= 1; dy++)
-            for (let dx = -1; dx <= 1; dx++) {
-              const near = bins.get(key + dx + dy * 100000);
-              if (near) for (const p of near) space = Math.min(space, (x - p.u) ** 2 + (y - p.v) ** 2);
-            }
-          if (space > best) {
-            best = space;
-            point = { u: x, v: y, kind };
-          }
-          if (best >= gap * gap) break;
-        }
-        this.positions.set(id, point);
-        pin(point);
-      }
+  layout(kind) {
+    const { nodes, levels } = this.graph;
+    if (this.revision !== levels) {
+      this.revision = levels;
+      this.grids.clear();
+      this.groups = new Map(levels.map((k) => [k, []]));
+      for (const [id, n] of nodes) this.groups.get(n.kind).push(id);
+      for (const [id, p] of this.positions)
+        if (nodes.get(id)?.kind !== p.kind) this.positions.delete(id);
+      this.nextLevel = 0;
     }
+    // Place coarser levels before their children and defer the rest until
+    // they enter the scene, even as faint context in another projection.
+    const last = kind === undefined ? levels.length - 1 : levels.indexOf(kind);
+    while (this.nextLevel <= last) {
+      const k = levels[this.nextLevel++];
+      this.place(k, this.groups.get(k));
+    }
+  }
+  place(kind, ids) {
+    if (ids.every((id) => this.positions.has(id))) return;
+    const { adj, out, schema } = this.graph;
+    const added = new Set();
+    const ranks = new Map();
+    // A spatial hash makes spacing local even for dense, irregular tiers.
+    const gap = Math.min(0.22, (ids.length > 60 ? 0.61 : 0.82) / Math.sqrt(ids.length));
+    const bins = new Map();
+    const cell = (x, y) => Math.floor(x / gap) + 100000 * Math.floor(y / gap);
+    const pin = (p) => {
+      const key = cell(p.u, p.v);
+      if (!bins.has(key)) bins.set(key, []);
+      bins.get(key).push(p);
+    };
+    for (const id of ids) if (this.positions.has(id)) pin(this.positions.get(id));
+    for (const [i, id] of ids.entries()) {
+      if (this.positions.has(id)) continue;
+      let u = 0,
+        v = 0,
+        count = 0,
+        parentId,
+        siblings = 0;
+      for (const [other, rel] of adj.get(id)) {
+        const parent = this.positions.get(other);
+        if (
+          !parent ||
+          parent.kind === kind ||
+          !out.get(other).has(id) ||
+          schema.crossLinks?.includes(rel)
+        )
+          continue;
+        parentId = other;
+        siblings = Math.max(siblings, out.get(other).size);
+        u += parent.u;
+        v += parent.v;
+        count++;
+      }
+      const rand = rng(seed(id));
+      // A large sibling group needs room before relaxation. Distribute
+      // its seeds over a disk to avoid repeated attempts near its center.
+      const disk = count === 1 && siblings > 64;
+      if (disk) {
+        const rank = ranks.get(parentId) || 0;
+        ranks.set(parentId, rank + 1);
+        const extent = 0.5 * Math.sqrt(Math.min(1, siblings / ids.length));
+        const radius = 0.5 * Math.sqrt((rank + 0.5) / ids.length);
+        u = clamp(u, extent - 0.5, 0.5 - extent) + radius * Math.cos(rank * 2.39996);
+        v = clamp(v, extent - 0.5, 0.5 - extent) + radius * Math.sin(rank * 2.39996);
+      } else if (count) {
+        u /= count;
+        v /= count;
+      } else if (ids.length > 1) {
+        const ring = ids.length <= 7;
+        const angle = -2.25 + (ring ? (i * Math.PI * 2) / ids.length : i * 2.39996);
+        const radius = ring ? 0.45 : 0.51 * Math.sqrt((i + 0.5) / ids.length);
+        u = radius * Math.cos(angle);
+        v = radius * Math.sin(angle);
+      }
+      let best = -1,
+        point;
+      const start = rand() * Math.PI * 2;
+      const spread = Math.sqrt(Math.min(ids.length, siblings) / 32);
+      for (let j = 0; j < 32; j++) {
+        const a = start + j * 2.39996;
+        const r =
+          !j && (!count || disk || ids.length === 1)
+            ? 0
+            : gap * (0.59 + 0.43 * Math.sqrt(j)) * Math.max(1, spread);
+        // Fall back to a global candidate if a crowded parent has no
+        // local room. Clipping to a boundary would stack siblings there.
+        if (j === 24 && best > gap * gap * 0.22) break;
+        const x = j < 24 ? u + Math.cos(a) * r : rand() - 0.5;
+        const y = j < 24 ? v + Math.sin(a) * r : rand() - 0.5;
+        if (Math.abs(x) > 0.5 || Math.abs(y) > 0.5) continue;
+        let space = gap * gap;
+        const key = cell(x, y);
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const near = bins.get(key + dx + dy * 100000);
+            if (near) for (const p of near) space = Math.min(space, (x - p.u) ** 2 + (y - p.v) ** 2);
+          }
+        if (space > best) {
+          best = space;
+          point = { u: x, v: y, kind };
+        }
+        if (best >= gap * gap) break;
+      }
+      added.add(id);
+      this.positions.set(id, point);
+      pin(point);
+    }
+    if (ids.length > 1) this.force?.solve(this.graph.project(kind), this.positions, added);
   }
 
   // Large layers use one stable representative per cell, subdivided on
@@ -142,7 +171,7 @@ class Atlas {
   }
 
   scene(kind, cam, w, h) {
-    this.layout();
+    this.layout(kind);
     const { styles, adj, nodes: records } = this.graph;
     const projection = this.graph.project(kind);
     const view = this.window(kind, cam, w, h);
@@ -153,6 +182,7 @@ class Atlas {
     const insert = (id, hop) => {
       seen.set(id, nodes.length);
       const n = records.get(id);
+      if (!this.positions.has(id)) this.layout(n.kind);
       nodes.push({ ...n, ...this.positions.get(id), degree: adj.get(id).size, hop });
     };
     for (const id of ids) insert(id, 1);

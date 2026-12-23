@@ -191,15 +191,16 @@ class Projection {
 
   // Materialize only candidate pairs in a requested window. High fan-out
   // witnesses use a sparse ring instead of generating a quadratic clique.
-  edges(ids = this.ids) {
+  edges(ids = this.ids, { incident, layout = false } = {}) {
     const index = new Map(ids.map((id, i) => [id, i]));
     const pairs = new Set();
     const connect = (i, j) => {
+      if (incident && !incident.has(ids[i]) && !incident.has(ids[j])) return;
       if (i !== undefined && j !== undefined && i !== j)
         pairs.add(Math.min(i, j) * ids.length + Math.max(i, j));
     };
-    for (const [id, i] of index)
-      for (const other of this.graph.adj.get(id).keys()) connect(i, index.get(other));
+    for (const id of incident || ids)
+      for (const other of this.graph.adj.get(id).keys()) connect(index.get(id), index.get(other));
     // Window changes should scale with the selected records, even when
     // one witness belongs to thousands of off-screen peers.
     let postings = this.postings;
@@ -211,7 +212,17 @@ class Projection {
           postings.get(witness).push(id);
         }
     }
+    // A live insertion only needs springs touching the new records.
+    if (incident) {
+      const touched = new Map();
+      for (const id of incident)
+        for (const witness of this.support.get(id)) touched.set(witness, postings.get(witness));
+      postings = touched;
+    }
     for (const post of postings.values()) {
+      // A ubiquitous witness carries no grouping information. Letting its
+      // sparse ring act as springs would turn input order into similarity.
+      if (layout && post.length > 64 && post.length === ids.length) continue;
       const visible = post.map((id) => index.get(id));
       const n = visible.length;
       for (let i = 0; i < n; i++) {
