@@ -37,5 +37,12 @@ def test_shared_memory(tmp_path, monkeypatch):
 def test_service_missing_prompt_and_old_events(tmp_path, monkeypatch):
     monkeypatch.setattr(store, "HOME", tmp_path)
     (tmp_path / "activity.jsonl").write_text(json.dumps(dict(time=0)) + "\n")
-    asyncio.run(service.handle(dict(event="stop", cwd=str(tmp_path), session="s", agent="grok")))
+    asyncio.run(service.handle(dict(event="stop", cwd=str(tmp_path), session="s", agent="codex")))
     assert service.report()["errors"] == {"MissingPrompt": 1}
+
+
+def test_extra_grok_stop_is_observable(tmp_path, monkeypatch):
+    monkeypatch.setattr(store, "HOME", tmp_path)
+    asyncio.run(service.handle(dict(event="stop", cwd=str(tmp_path), session="s", agent="grok")))
+    assert service.report()["missing_submissions"]
+    assert not service.report()["errors"]

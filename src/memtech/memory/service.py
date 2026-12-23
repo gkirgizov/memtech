@@ -56,8 +56,10 @@ def report():
                     rows.append(row)
     reads = [r for r in rows if r["event"] in ("auto", "recall") and not r["error"]]
     ms = sorted(r["ms"] for r in reads)
+    activity = Counter(r["agent"] + "." + r["event"] for r in rows)
     return dict(
-        activity=Counter(r["agent"] + "." + r["event"] for r in rows),
+        activity=activity,
+        missing_submissions=bool(activity["grok.unpaired_stop"] and not activity["grok.prompt"]),
         errors=Counter(r["error"] for r in rows if r["error"]),
         successful_reads=len(reads),
         empty=sum(r["count"] == 0 for r in reads),
@@ -99,7 +101,11 @@ async def handle(req):
             if turns.exists() and json.loads(turns.read_text()).get("last_id") == req.get("id"):
                 record(agent, "duplicate_stop", start)
             else:
-                record(agent, event, start, error="MissingPrompt")
+                # Grok also emits a terminal Stop without a corresponding submission.
+                if agent == "grok":
+                    record(agent, "unpaired_stop", start)
+                else:
+                    record(agent, event, start, error="MissingPrompt")
             return {}
         item = json.loads(pending.read_text())
         if item["id"] and req["id"] and item["id"] != req["id"]:
@@ -257,7 +263,10 @@ def main():
             result["alive"] = False
         result["status"] = (
             "check"
-            if not result["alive"] or result["errors"] or result["overdue_turns"]
+            if not result["alive"]
+            or result["errors"]
+            or result["missing_submissions"]
+            or result["overdue_turns"]
             else "idle"
             if not result["successful_reads"]
             else "check"
