@@ -184,7 +184,10 @@ pub unsafe extern "C" fn project(
 /// `ptr` must reference n projected Points.
 #[no_mangle]
 pub unsafe extern "C" fn pick(ptr: *const Point, n: usize, x: f32, y: f32, pad: f32) -> i32 {
-    let mut best = 1.;
+    // Padding determines eligibility. Rank eligible stars by distance alone
+    // so a larger or nearer star cannot steal a hit on a dimmer one's center.
+    // Exact ties follow paint order (lower indices are painted on top).
+    let mut best = f32::INFINITY;
     let mut hit = -1;
     for (i, p) in slice::from_raw_parts(ptr, n).iter().enumerate() {
         if p.visible == 0. {
@@ -195,10 +198,9 @@ pub unsafe extern "C" fn pick(ptr: *const Point, n: usize, x: f32, y: f32, pad: 
         } else {
             pad * 0.48 + p.radius
         };
-        let score = ((p.sx - x) * (p.sx - x) + (p.sy - y) * (p.sy - y)) / (radius * radius)
-            + p.z.abs() * 0.16;
-        if score < best {
-            best = score;
+        let distance_sq = (p.sx - x) * (p.sx - x) + (p.sy - y) * (p.sy - y);
+        if distance_sq < radius * radius && distance_sq < best {
+            best = distance_sq;
             hit = i as i32;
         }
     }
@@ -251,6 +253,38 @@ pub unsafe extern "C" fn clouds(ptr: *mut u8, w: usize, h: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn nearby_stars_are_individually_selectable_across_depths() {
+        let near = Point {
+            visible: 1.,
+            sx: 100.,
+            sy: 100.,
+            radius: 6.,
+            ..Point::default()
+        };
+        let far = Point {
+            hop: 3.,
+            sx: 105.,
+            z: 0.87,
+            radius: 1.65,
+            ..near
+        };
+        let hidden = Point {
+            visible: 0.,
+            sx: 104.,
+            ..far
+        };
+        let points = [near, far, hidden];
+        for pad in [9., 19.] {
+            let at = |x| unsafe { pick(points.as_ptr(), points.len(), x, 100., pad) };
+            assert_eq!(at(100.), 0);
+            assert_eq!(at(102.5), 0);
+            assert_eq!(at(104.), 1);
+            assert_eq!(at(105.), 1);
+            assert_eq!(at(150.), -1);
+        }
+    }
+
     #[test]
     fn focus_and_pick_survive_pan() {
         let mut points = [Point::default(); 7];

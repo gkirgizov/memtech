@@ -266,6 +266,15 @@ function drawAtlasLinks(renderer) {
   c.beginPath();
   for (const e of scene.context) if (p[e.i * stride + 11] || p[e.j * stride + 11]) draw(e);
   c.stroke();
+  if (hover >= scene.count) {
+    // Trace the actual branch of a distant point through the mist.
+    c.globalAlpha = 0.8;
+    c.lineWidth = 1.2;
+    c.strokeStyle = scene.styles.get(scene.nodes[hover].kind).color;
+    c.beginPath();
+    for (const e of scene.context) if (e.i === hover || e.j === hover) draw(e);
+    c.stroke();
+  }
   for (const e of scene.edges) {
     const a = e.i * stride,
       b = e.j * stride;

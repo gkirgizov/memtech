@@ -599,6 +599,10 @@ function settings() {
     'p',
     'Hover or press and hold a distant node to trace a shortest path in coral. A hollow dot marks a step outside the current view.',
   );
+  add(
+    'p',
+    'Use [ and ] to step through visible stars, including those without labels. Press Enter to explore.',
+  );
   add('p', 'Drag to pan. Pinch or scroll to zoom. Use / to search, 0 to recenter, and Esc to go back.');
 }
 
@@ -608,18 +612,25 @@ function cancelHold() {
   clearTimeout(gesture.timer);
   if (gesture.preview) clearHover();
 }
-function clearHover() {
+function pointAt(i, link = null) {
   if (!renderer) return;
-  if (renderer.hover !== -1 || renderer.link) {
-    renderer.link = null;
-    renderer.hover = -1;
+  if (renderer.hover !== i || renderer.link !== link) {
+    renderer.link = link;
+    renderer.hover = i;
     requestPaint();
   }
-  world.classList.remove('pointing');
+  world.classList.toggle('pointing', i >= 0 || !!link);
 }
+function clearHover() {
+  pointAt(-1);
+}
+// Hover, tap and long press share the same precedence in every projection.
 function hit(e) {
   const label = e.target.closest('[data-i]');
-  return label ? Number(label.dataset.i) : renderer.hit(e.clientX, e.clientY, e.pointerType === 'touch');
+  const { clientX: x, clientY: y } = e;
+  const touch = e.pointerType === 'touch';
+  const i = label ? Number(label.dataset.i) : renderer.hit(x, y, touch);
+  return { i, link: i < 0 ? linkAt(renderer, x, y, touch) : null };
 }
 function pinch() {
   const [a, b] = pointers.values();
@@ -631,8 +642,7 @@ world.onpointerdown = (e) => {
     closePanel();
     return;
   }
-  const i = hit(e);
-  const link = i < 0 && linkAt(renderer, e.clientX, e.clientY, e.pointerType === 'touch');
+  const { i, link } = hit(e);
   cancelHold();
   clearHover();
   stopGlide();
@@ -651,8 +661,7 @@ world.onpointerdown = (e) => {
     gesture.timer = setTimeout(() => {
       if (renderer.scene.nodes[i]?.id !== gesture.id) return;
       gesture.preview = true;
-      renderer.hover = i;
-      requestPaint();
+      pointAt(i);
     }, 300);
   }
 };
@@ -662,14 +671,8 @@ world.onpointermove = (e) => {
     y = e.clientY;
   if (!pointers.has(e.pointerId)) {
     if (e.pointerType === 'touch' || pointers.size || panelView) return;
-    const next = hit(e);
-    const link = next < 0 ? linkAt(renderer, x, y, false) : null;
-    if (renderer.hover !== next || renderer.link !== link) {
-      renderer.link = link;
-      renderer.hover = next;
-      world.classList.toggle('pointing', next >= 0 || !!link);
-      requestPaint();
-    }
+    const { i, link } = hit(e);
+    pointAt(i, link);
     if (!reduce) {
       target.dx = (x / innerWidth - 0.5) * -26;
       target.dy = (y / innerHeight - 0.5) * -23;
@@ -728,13 +731,12 @@ world.onwheel = (e) => {
   zoomAt(Math.exp(-clamp(delta * (e.ctrlKey ? 0.011 : 0.00165), -0.52, 0.52)), e.clientX, e.clientY);
 };
 $('labels').onclick = (e) => {
-  if (!e.detail && e.target.closest('[data-i]')) go(renderer.scene.nodes[hit(e)].id);
+  const label = e.target.closest('[data-i]');
+  if (!e.detail && label) go(renderer.scene.nodes[Number(label.dataset.i)].id);
 };
 $('labels').onfocusin = (e) => {
   if (e.target.matches('button:focus-visible') && !pointers.size) {
-    renderer.link = null;
-    renderer.hover = Number(e.target.dataset.i);
-    requestPaint();
+    pointAt(Number(e.target.dataset.i));
   }
 };
 $('labels').onfocusout = clearHover;
@@ -777,7 +779,18 @@ window.onkeydown = (e) => {
   if (e.key === '0') center();
   if (e.key === '+' || e.key === '=') zoomAt(1.25);
   if (e.key === '-') zoomAt(0.8);
-  if (e.key === 'Enter' && e.target === document.body) levelKind ? browse(levelKind) : detail();
+  if (!panelView && !traveling && !pointers.size && (e.key === '[' || e.key === ']')) {
+    e.preventDefault();
+    const i = renderer.nextVisible(e.key === ']' ? 1 : -1);
+    world.focus({ preventScroll: true });
+    pointAt(i);
+  }
+  if (e.key === 'Enter' && (e.target === world || e.target === document.body)) {
+    e.preventDefault();
+    if (e.target === world && renderer.hover >= 0) go(renderer.scene.nodes[renderer.hover].id);
+    else if (levelKind) browse(levelKind);
+    else detail();
+  }
   if (!panelView && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
     e.preventDefault();
     stopGlide();

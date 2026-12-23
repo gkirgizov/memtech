@@ -169,10 +169,9 @@ class Renderer {
         p[k + 6] = n.hop === 1 ? 0 : n.hop === 2 ? 0.57 : 0.87;
         p[k + 7] = n.hop === 1 ? size : n.hop === 2 ? 2.5 : 1.65;
       }
-      for (const e of this.scene.context) e.bend = edgeBend(p, e.i, e.j);
     } else this.k.layout(this.base, nodes.length, this.w, this.h);
     this.adjacent = nodes.map(() => new Set());
-    for (const e of edges) {
+    for (const e of level ? edges.concat(this.scene.context) : edges) {
       this.adjacent[e.i].add(e.j);
       this.adjacent[e.j].add(e.i);
       e.bend = edgeBend(p, e.i, e.j);
@@ -207,7 +206,6 @@ class Renderer {
       const title = n.hop > 1 ? n.title : n.name;
       btn.className =
         'label' +
-        (level ? ' atlas' : '') +
         (landmark ? ' landmark' : '') +
         (hub ? ' hub' : n.hop > 1 ? ' far' : '') +
         (hub && title.length > 35 ? ' excerpt' : '');
@@ -226,7 +224,6 @@ class Renderer {
       text.textContent = title;
       btn.replaceChildren(text);
       btn.setAttribute('aria-label', (hub ? 'Inspect ' : 'Explore ') + n.title);
-      btn.tabIndex = level && n.hop > 1 ? -1 : 0;
       if (hub || landmark) {
         const small = document.createElement('small');
         small.textContent = landmark
@@ -269,7 +266,24 @@ class Renderer {
     return el;
   }
   hit(x, y, touch) {
-    return this.k.pick(this.base, this.scene.count ?? this.scene.nodes.length, x, y, touch ? 19 : 9);
+    // Every projected record participates, including the planes in the mist.
+    return this.k.pick(this.base, this.scene.nodes.length, x, y, touch ? 19 : 9);
+  }
+  nextVisible(step) {
+    // Traverse the projection buffer without creating a DOM control for every dot.
+    const {
+      scene: { nodes },
+      points: p,
+      w,
+      h,
+    } = this;
+    let i = this.hover < 0 && step < 0 ? 0 : this.hover;
+    for (let n = 0; n < nodes.length; n++) {
+      i = (i + step + nodes.length) % nodes.length;
+      const k = i * stride;
+      if (p[k + 11] && p[k + 8] >= 0 && p[k + 8] < w && p[k + 9] >= 0 && p[k + 9] < h) return i;
+    }
+    return -1;
   }
   trace(route, arc) {
     const { ctx: c, points: p } = this;

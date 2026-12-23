@@ -397,9 +397,6 @@ footer {
   letter-spacing: -0.025em;
   color: #fff9eb;
 }
-.label.atlas.far {
-  pointer-events: none;
-}
 .label.hub small,
 .label.landmark small {
   display: flex;

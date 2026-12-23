@@ -66,24 +66,72 @@ test('surviving locations are stable across projections, insertion, reparenting 
   assert.equal(graph.links, 4);
 });
 
-test('interpolate by identity across reordered arrays, and hit the actual curved edge after Wasm projection', () => {
-  const graph = fixture(),
-    atlas = new Atlas(graph);
+function renderer(w = 1250, h = 800) {
   const k = new WebAssembly.Instance(new WebAssembly.Module(read('space.wasm'))).exports;
   const base = k.memory.grow(2) * 65536;
-  const r = Object.assign(Object.create(Renderer.prototype), {
-    w: 1250,
-    h: 800,
+  return Object.assign(Object.create(Renderer.prototype), {
+    w,
+    h,
+    mobile: w <= 760,
+    hover: -1,
     base,
     k,
     points: new Float32Array(k.memory.buffer, base, 1700 * stride),
     tags: new Map(),
     measure: () => {},
   });
+}
+
+test('the same picker and keyboard traversal reach every visible depth in focus and level scenes', () => {
+  const graph = fixture(),
+    atlas = new Atlas(graph);
+  for (const [w, h] of [
+    [390, 844],
+    [1250, 800],
+  ]) {
+    const r = renderer(w, h);
+    for (const scene of [
+      graph.scene('a'),
+      ...graph.levels.map((kind) => atlas.scene(kind, camera, w, h)),
+    ]) {
+      r.scene = scene;
+      r.place();
+      r.k.project(r.base, scene.nodes.length, w, h, 0, 0, 1, 0, 0);
+      const visible = [];
+      for (const [i, n] of scene.nodes.entries()) {
+        const x = r.points[i * stride + 8],
+          y = r.points[i * stride + 9];
+        if (x < 0 || y < 0 || x >= w || y >= h) continue;
+        visible.push(i);
+        for (const touch of [false, true]) assert.equal(r.hit(x, y, touch), i, n.id);
+      }
+      if (scene.level) {
+        assert.ok(visible.some((i) => i >= scene.count));
+        for (const { i, j } of scene.context) assert.ok(r.adjacent[j].has(i));
+      }
+      for (const step of [1, -1]) {
+        r.hover = -1;
+        const sequence = step === 1 ? visible : visible.slice().reverse();
+        for (const i of sequence) {
+          r.hover = r.nextVisible(step);
+          assert.equal(r.hover, i);
+        }
+        assert.equal(r.nextVisible(step), sequence[0]);
+      }
+      r.k.project(r.base, scene.nodes.length, w, h, 5000, 5000, 1, 0, 0);
+      assert.equal(r.nextVisible(1), -1);
+    }
+  }
+});
+
+test('interpolate by identity across reordered arrays, and hit the actual curved edge after Wasm projection', () => {
+  const graph = fixture(),
+    atlas = new Atlas(graph);
+  const r = renderer();
   const draw = (kind) => {
     r.scene = sceneAt(atlas, kind);
     r.place();
-    k.project(base, r.scene.nodes.length, r.w, r.h, 30, 12, 1.25, 0, 0);
+    r.k.project(r.base, r.scene.nodes.length, r.w, r.h, 30, 12, 1.25, 0, 0);
   };
   draw('shelf');
   const edge = r.scene.edges[0];
