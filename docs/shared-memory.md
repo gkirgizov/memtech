@@ -49,3 +49,47 @@ Run `codex mcp remove memtech` and `grok mcp remove memtech`. For each of
 local.memtech.daemon and local.memtech.daily, run
 `launchctl bootout gui/$(id -u)/LABEL` with its label, then remove its plist from
 ~/Library/LaunchAgents. This leaves local history and the key in place.
+
+## Optional combined graph reader in 0.3.1
+
+The classic graph remains the default. The combined reader ranks short descriptions
+of what each session covered, scores blocks on their notes, then scores individual
+facts. It also scores the user side of up to 40 existing lexical candidates. The
+context can contain both notes and quoted exchanges. Check original messages before
+relying on a date, sum or change of plan.
+
+To update an existing macOS service from the v0.3.1 checkout, finish active turns
+first. This reinstalls the wheel and restarts only the memory daemon.
+
+```sh
+uv pip install --python ~/.memtech/runtime/bin/python --reinstall-package memtech .
+launchctl kickstart -k "gui/$(id -u)/local.memtech.daemon"
+```
+
+**Extra processing and cost.** Enabling this option sends stored notes from each
+graph session to Gemini Flash-Lite via OpenRouter to build its description. The
+first graph build can process the entire existing index. Later builds reuse
+descriptions until the session notes change. This can be costly on long or
+frequently updated sessions. The filter budget is an estimate, not a billing cap.
+
+To opt in, create an empty file at `~/.memtech/combined`. To revert, remove that
+file. Both actions take effect on the next graph operation. With a custom
+`MEMTECH_HOME`, use that directory. An explicit `MEMTECH_GRAPH_READ=classic`
+or `MEMTECH_GRAPH_READ=combined` in the service environment overrides the file.
+The setting applies to projects sharing that memory home. Small histories retain
+their previous behavior. While descriptions are pending, or if a history exceeds
+the supported indexing or routing limits, the classic graph remains available.
+
+### Evidence for the preview
+
+On 40 BEAM-10M questions from two reserved conversations, the combined graph
+averaged 54.0 versus 45.9 for the original graph across two answer and judge
+passes. Mean decision-model input was about 122k tokens versus 123k in a
+baseline replay. Seven of the 40 original contexts differed on replay due to
+tie ordering, so the cost comparison is approximate. The nominal paired
+95% interval for the gain spans −3.5 to +19.7 points. Two conversations give
+little information about variation across projects.
+
+That experiment used 16k UTF-16 units for the answer context. The automatic
+hook has a smaller limit. Live latency, answer quality on coding sessions and
+the effect of the shorter hook context remain unmeasured for this reader.

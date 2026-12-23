@@ -35,6 +35,8 @@ Most agent memory extracts, summarizes and indexes each message as it arrives, b
 
 [Install the shared macOS service](docs/shared-memory.md) to carry decisions between agents in the same project. It stores new prompts and final replies locally and uses OpenRouter for recall and indexing.
 
+[Try the optional combined graph reader](docs/shared-memory.md#optional-combined-graph-reader-in-031) for longer histories. It adds a paid indexing step.
+
 ## Try it in Claude Code
 
 ```bash
