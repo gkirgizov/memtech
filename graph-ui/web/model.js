@@ -200,8 +200,19 @@ class Projection {
     };
     for (const [id, i] of index)
       for (const other of this.graph.adj.get(id).keys()) connect(i, index.get(other));
-    for (const post of this.postings.values()) {
-      const visible = post.map((id) => index.get(id)).filter((i) => i !== undefined);
+    // Window changes should scale with the selected records, even when
+    // one witness belongs to thousands of off-screen peers.
+    let postings = this.postings;
+    if (ids !== this.ids) {
+      postings = new Map();
+      for (const id of ids)
+        for (const witness of this.support.get(id)) {
+          if (!postings.has(witness)) postings.set(witness, []);
+          postings.get(witness).push(id);
+        }
+    }
+    for (const post of postings.values()) {
+      const visible = post.map((id) => index.get(id));
       const n = visible.length;
       for (let i = 0; i < n; i++) {
         if (n > 64) {
@@ -214,7 +225,7 @@ class Projection {
       const i = Math.floor(pair / ids.length),
         j = pair % ids.length;
       const { direct, evidence, weight } = this.between(ids[i], ids[j]);
-      result.push({ i, j, direct, count: evidence.length, weight });
+      result.push({ i, j, direct, count: evidence.length, weight, example: evidence[0] });
     }
     return result;
   }

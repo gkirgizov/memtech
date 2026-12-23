@@ -63,7 +63,7 @@ class Renderer {
   resize() {
     this.w = window.innerWidth;
     this.h = window.innerHeight;
-    this.mobile = this.w < 760;
+    this.mobile = this.w <= 760;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(4800000 / (this.w * this.h)));
     const { canvas, w, h, dpr } = this;
     canvas.width = Math.round(w * dpr);
@@ -126,7 +126,9 @@ class Renderer {
     }
   }
   setScene(scene) {
+    if (this.scene.level !== scene.level) this.tags.clear();
     this.scene = scene;
+    this.link = null;
     for (const { color } of scene.styles?.values() || []) {
       if (!this.glows.has(color)) this.glows.set(color, glowSprite(color));
     }
@@ -145,54 +147,91 @@ class Renderer {
     for (let i = 0; i < nodes.length; i++) {
       const n = nodes[i],
         k = i * stride;
-      p[k] = n.parent;
+      p[k] = n.parent ?? -1;
       p[k + 1] = n.hop;
       p[k + 2] = seed(n.id);
       const above = n.hop === 1 && styles.get(n.kind).depth < styles.get(nodes[0].kind).depth;
       p[k + 3] = (above ? -1 : 1) * Math.min(1, Math.sqrt(n.degree / 17));
     }
-    this.k.layout(this.base, nodes.length, this.w, this.h);
+    const { level, count, projection } = this.scene;
+    const large = level && projection.ids.length <= 7;
+    if (level) {
+      const bounds = atlasBounds(this.w, this.h);
+      const size = large
+        ? this.mobile
+          ? 5.1
+          : 6.4
+        : clamp(18 / Math.sqrt(projection.ids.length), 1.65, 4.7);
+      for (const [i, n] of nodes.entries()) {
+        const k = i * stride;
+        p[k + 4] = bounds.left + n.u * bounds.width;
+        p[k + 5] = bounds.top + n.v * bounds.height;
+        p[k + 6] = n.hop === 1 ? 0 : n.hop === 2 ? 0.57 : 0.87;
+        p[k + 7] = n.hop === 1 ? size : n.hop === 2 ? 2.5 : 1.65;
+      }
+      for (const e of this.scene.context) e.bend = edgeBend(p, e.i, e.j);
+    } else this.k.layout(this.base, nodes.length, this.w, this.h);
     this.adjacent = nodes.map(() => new Set());
     for (const e of edges) {
       this.adjacent[e.i].add(e.j);
       this.adjacent[e.j].add(e.i);
       e.bend = edgeBend(p, e.i, e.j);
     }
-    const next = new Map();
     const candidates = nodes
       .map((n, i) => i)
-      .filter((i) => nodes[i].hop <= 2 || styles.get(nodes[i].kind).prominent);
+      .filter((i) =>
+        level
+          ? i < count || (count <= 10 && nodes[i].hop === 2)
+          : nodes[i].hop <= 2 || styles.get(nodes[i].kind).prominent,
+      );
     candidates.sort((a, b) => {
       const rank = (n) => (n.hop < 2 ? n.hop : styles.get(n.kind).prominent ? 2 : 4);
+      if (level && count > 115) return seed(nodes[a].id) - seed(nodes[b].id);
       return rank(nodes[a]) - rank(nodes[b]);
     });
+    this.candidates = candidates;
+    if (level && count > 115) this.tags.clear();
+    else this.measure(candidates);
+  }
+  measure(candidates) {
+    const { nodes, styles, level, count, projection } = this.scene;
+    const large = level && projection.ids.length <= 7;
+    const next = new Map();
     // Only a bounded set of semantic labels is measured. Measurements are reused
     // for the entire gesture. The remaining points are inspectable by hit testing.
     for (const i of candidates.slice(0, 115)) {
       const n = nodes[i];
       const btn = this.tags.get(i)?.btn || document.createElement('button');
-      const hub = i === 0;
+      const hub = !level && i === 0;
+      const landmark = large && i < count;
       const title = n.hop > 1 ? n.title : n.name;
       btn.className =
         'label' +
+        (level ? ' atlas' : '') +
+        (landmark ? ' landmark' : '') +
         (hub ? ' hub' : n.hop > 1 ? ' far' : '') +
         (hub && title.length > 35 ? ' excerpt' : '');
       btn.style.setProperty('--tone', this.scene.styles.get(n.kind).color);
-      if (!hub && title.length > 27) btn.classList.add('long');
+      if (!hub && !landmark && title.length > 27) btn.classList.add('long');
       btn.style.maxWidth =
-        (hub
-          ? Math.min(this.w * 0.76, 560)
-          : this.mobile
-            ? Math.min(this.w * 0.383, 180)
-            : clamp(this.w * 0.188, 158, 285)) + 'px';
+        (landmark
+          ? Math.min(320, this.w * (this.mobile ? 0.35 : 0.23))
+          : hub
+            ? Math.min(this.w * 0.76, 560)
+            : this.mobile
+              ? Math.min(this.w * 0.383, 180)
+              : clamp(this.w * 0.188, 158, 285)) + 'px';
       btn.dataset.i = i;
       const text = document.createElement('span');
       text.textContent = title;
       btn.replaceChildren(text);
       btn.setAttribute('aria-label', (hub ? 'Inspect ' : 'Explore ') + n.title);
-      if (hub) {
+      btn.tabIndex = level && n.hop > 1 ? -1 : 0;
+      if (hub || landmark) {
         const small = document.createElement('small');
-        small.textContent = styles.get(n.kind).label + '  ·  ' + this.scene.caption;
+        small.textContent = landmark
+          ? projection.graph.caption(n.id)
+          : styles.get(n.kind).label + '  ·  ' + this.scene.caption;
         btn.append(small);
       }
       btn.style.visibility = 'hidden';
@@ -230,7 +269,7 @@ class Renderer {
     return el;
   }
   hit(x, y, touch) {
-    return this.k.pick(this.base, this.scene.nodes.length, x, y, touch ? 19 : 9);
+    return this.k.pick(this.base, this.scene.count ?? this.scene.nodes.length, x, y, touch ? 19 : 9);
   }
   trace(route, arc) {
     const { ctx: c, points: p } = this;
@@ -278,17 +317,52 @@ class Renderer {
     }
     c.restore();
   }
-  draw(cam) {
+  // Keep the same records in sight while switching between radial focus and
+  // a level, even when the two layouts use different orderings or zooms.
+  capture() {
+    const old = new Map();
+    this.scene.nodes.forEach((n, i) => {
+      const k = i * stride;
+      old.set(n.id, this.points.slice(k + 8, k + 11));
+    });
+    return old;
+  }
+  interpolate({ old, t, direction }) {
+    const {
+      points: p,
+      scene: { nodes },
+      w,
+      h,
+    } = this;
+    const swell = 1 + direction * 0.075 * Math.sin(t * Math.PI);
+    for (let i = 0; i < nodes.length; i++) {
+      const k = i * stride;
+      const from = old.get(nodes[i].id);
+      if (from) {
+        for (let j = 0; j < 3; j++) p[k + 8 + j] = mix(from[j], p[k + 8 + j], t);
+      } else p[k + 10] *= t;
+      p[k + 8] = mix(w * 0.5, p[k + 8], swell);
+      p[k + 9] = mix(h * 0.458, p[k + 9], swell);
+      p[k + 11] = +(p[k + 8] > -80 && p[k + 8] < w + 80 && p[k + 9] > -80 && p[k + 9] < h + 80);
+    }
+  }
+  draw(cam, flight, settled = true) {
     const {
       w,
       h,
       ctx: c,
-      scene: { nodes, edges },
+      scene: { nodes },
       points: p,
       hover,
     } = this;
     const z = cam.zoom;
     this.k.project(this.base, nodes.length, w, h, cam.x, cam.y, z, cam.dx, cam.dy);
+    if (this.scene.level && this.scene.count > 115 && ((!flight && settled) || !this.tags.size)) {
+      const visible = this.candidates.filter((i) => p[i * stride + 11]).slice(0, 115);
+      if (visible.length !== this.tags.size || visible.some((i) => !this.tags.has(i)) || !visible.length)
+        this.measure(visible);
+    }
+    if (flight) this.interpolate(flight);
     c.clearRect(0, 0, w, h);
     this.fog.style.transform =
       'translate(' +
@@ -300,9 +374,114 @@ class Renderer {
       ')';
     this.fog.style.opacity = this.mist;
     this.tooltip.hidden = true;
+    if (!this.link) this.tipLink = null;
     if (!nodes.length) return;
     const active = hover >= 0 ? this.adjacent[hover] : null;
-    const route = hover > 0 ? this.scene.paths.to(nodes[hover].id) : null;
+    const { level, count } = this.scene;
+    const density = level ? clamp(Math.sqrt(75 / count) * z, 0.31, 1) : 1;
+    const route = !level && hover > 0 ? this.scene.paths.to(nodes[hover].id) : null;
+    if (level) drawAtlasLinks(this);
+    else this.drawFocusLinks(route, active);
+    c.globalCompositeOperation = 'lighter';
+    for (let i = level ? 0 : 1; i < nodes.length; i++) {
+      const a = i * stride;
+      if (nodes[i].hop !== 1 || p[a + 11] === 0 || (level && count > 42)) continue;
+      const r = clamp(w * 0.19, 130, 310) * (0.86 + 0.14 * z);
+      c.globalAlpha = level && count > 10 ? 0.35 : 0.79;
+      c.save();
+      c.translate(p[a + 8], p[a + 9]);
+      c.rotate(((p[a + 2] % 70) - 35) / 33);
+      c.drawImage(this.dust, -r, -r * 0.75, r * 2, r * 1.5);
+      c.restore();
+    }
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const a = i * stride;
+      if (!p[a + 11]) continue;
+      const n = nodes[i],
+        x = p[a + 8],
+        y = p[a + 9],
+        r = p[a + 10],
+        depth = p[a + 6];
+      const hot = hover === i || this.link?.i === i || this.link?.j === i;
+      const waypoint = route?.includes(i) && i !== 0;
+      const fade =
+        (this.link && !hot) || (active && !hot && !waypoint && !active.has(i) && (level || i !== 0))
+          ? 0.41
+          : 1;
+      const clarity = clamp(1 - Math.abs(depth) * 0.91 + (z - 1) * 0.19, 0.1, 1);
+      c.globalAlpha = fade * (hot || waypoint ? 1 : clarity * density);
+      const sprite = this.glows.get(this.scene.styles.get(n.kind).color);
+      const g = r * (hot ? 16 : n.hop < 2 ? 8 + 6 * density : 9);
+      c.drawImage(sprite, x - g, y - g, 2 * g, 2 * g);
+      if (n.hop > 1 && !hot && !waypoint) c.globalAlpha *= clarity;
+      c.fillStyle = this.scene.styles.get(n.kind).color;
+      c.beginPath();
+      c.arc(x, y, r, 0, 2 * Math.PI);
+      c.fill();
+      if (waypoint) {
+        c.globalCompositeOperation = 'source-over';
+        c.strokeStyle = pathColor;
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.arc(x, y, r + (hot ? 8 : 4), 0, 2 * Math.PI);
+        c.stroke();
+        c.globalCompositeOperation = 'lighter';
+      }
+      if (
+        (!level && i === 0) ||
+        (level && this.scene.projection.ids.length <= 7 && n.hop === 1) ||
+        (hot && !waypoint)
+      ) {
+        c.globalAlpha = 0.72 * fade;
+        c.strokeStyle = this.scene.styles.get(n.kind).color;
+        c.lineWidth = 1;
+        c.beginPath();
+        c.arc(x, y, r + 8, 0, 2 * Math.PI);
+        c.stroke();
+        c.globalAlpha = 0.29 * fade;
+        c.beginPath();
+        c.arc(x, y, r + 14, 0, 2 * Math.PI);
+        c.stroke();
+      }
+    }
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
+    this.type(z, route);
+    if (hover >= 0 && !this.tags.get(hover)?.show) {
+      const el = this.tooltip,
+        node = nodes[hover],
+        k = hover * stride;
+      el.textContent = this.scene.styles.get(node.kind).label + '  ·  ' + (node.preview || node.title);
+      el.hidden = false;
+      el.style.left = clamp(p[k + 8], 125, w - 125) + 'px';
+      el.style.top = clamp(p[k + 9] - 18, 90, h - 20) + 'px';
+    }
+    // Soften geometry only behind visible text. Use a feathered mask to keep
+    // the lettering free of bright dots and crossing edges.
+    c.globalCompositeOperation = 'destination-out';
+    for (const [i, t] of this.tags) {
+      if (!t.show || (nodes[i].hop > 1 && !(route && t.hot))) continue;
+      c.save();
+      c.translate(t.left + t.w / 2, t.top + t.h * 0.5);
+      c.scale(t.w * 0.82, t.h * 0.85);
+      halo(c, 0, 0, 1, [
+        [0, '#000000ea'],
+        [0.5, '#000000ba'],
+        [1, '#00000000'],
+      ]);
+      c.restore();
+    }
+    c.globalCompositeOperation = 'source-over';
+  }
+  drawFocusLinks(route, active) {
+    const {
+      scene: { edges, nodes },
+      points: p,
+      w,
+      h,
+      hover,
+      ctx: c,
+    } = this;
     // Draw the faintest branches together. Parent and provenance paths remain visible during a drag.
     const batches = [[], [], [], [], [], [], []];
     for (const e of edges) {
@@ -359,17 +538,6 @@ class Renderer {
       );
     };
     c.globalCompositeOperation = 'lighter';
-    for (let i = 1; i < nodes.length; i++) {
-      const a = i * stride;
-      if (nodes[i].hop !== 1 || p[a + 11] === 0) continue;
-      const r = clamp(w * 0.19, 130, 310) * (0.86 + 0.14 * z);
-      c.globalAlpha = 0.79;
-      c.save();
-      c.translate(p[a + 8], p[a + 9]);
-      c.rotate(((p[a + 2] % 70) - 35) / 33);
-      c.drawImage(this.dust, -r, -r * 0.75, r * 2, r * 1.5);
-      c.restore();
-    }
     for (let j = 0; j < batches.length; j++) {
       const batch = batches[j];
       if (!batch.length) continue;
@@ -400,77 +568,6 @@ class Renderer {
       c.stroke();
     }
     if (route) this.trace(route, arc);
-    for (let i = nodes.length - 1; i >= 0; i--) {
-      const a = i * stride;
-      if (!p[a + 11]) continue;
-      const n = nodes[i],
-        x = p[a + 8],
-        y = p[a + 9],
-        r = p[a + 10],
-        depth = p[a + 6];
-      const hot = hover === i;
-      const waypoint = route?.includes(i) && i !== 0;
-      const fade = active && !hot && !waypoint && !active.has(i) && i !== 0 ? 0.41 : 1;
-      const clarity = clamp(1 - Math.abs(depth) * 0.91 + (z - 1) * 0.19, 0.1, 1);
-      c.globalAlpha = fade * (hot || waypoint ? 1 : clarity);
-      const sprite = this.glows.get(this.scene.styles.get(n.kind).color);
-      const g = r * (hot ? 16 : n.hop < 2 ? 14 : 9);
-      c.drawImage(sprite, x - g, y - g, 2 * g, 2 * g);
-      if (n.hop > 1 && !hot && !waypoint) c.globalAlpha *= clarity;
-      c.fillStyle = this.scene.styles.get(n.kind).color;
-      c.beginPath();
-      c.arc(x, y, r, 0, 2 * Math.PI);
-      c.fill();
-      if (waypoint) {
-        c.globalCompositeOperation = 'source-over';
-        c.strokeStyle = pathColor;
-        c.lineWidth = 1.6;
-        c.beginPath();
-        c.arc(x, y, r + (hot ? 8 : 4), 0, 2 * Math.PI);
-        c.stroke();
-        c.globalCompositeOperation = 'lighter';
-      }
-      if (i === 0 || (hot && !waypoint)) {
-        c.globalAlpha = 0.72;
-        c.strokeStyle = this.scene.styles.get(n.kind).color;
-        c.lineWidth = 1;
-        c.beginPath();
-        c.arc(x, y, r + 8, 0, 2 * Math.PI);
-        c.stroke();
-        c.globalAlpha = 0.29;
-        c.beginPath();
-        c.arc(x, y, r + 14, 0, 2 * Math.PI);
-        c.stroke();
-      }
-    }
-    c.globalAlpha = 1;
-    c.globalCompositeOperation = 'source-over';
-    this.type(z, route);
-    if (hover >= 0 && !this.tags.get(hover)?.show) {
-      const el = this.tooltip,
-        node = nodes[hover],
-        k = hover * stride;
-      el.textContent = this.scene.styles.get(node.kind).label + '  ·  ' + (node.preview || node.title);
-      el.hidden = false;
-      el.style.left = clamp(p[k + 8], 125, w - 125) + 'px';
-      el.style.top = clamp(p[k + 9] - 18, 90, h - 20) + 'px';
-    }
-    // Soften geometry only behind visible text. Use a feathered mask to keep
-    // the lettering free of bright dots and crossing edges.
-    c.globalCompositeOperation = 'destination-out';
-    for (const [i, t] of this.tags) {
-      if (!t.show || (nodes[i].hop > 1 && !(route && t.hot))) continue;
-      c.save();
-      c.translate(t.left + t.w / 2, t.top + t.h * 0.5);
-      c.scale(t.w * 0.82, t.h * 0.85);
-      halo(c, 0, 0, 1, [
-        [0, '#000000ea'],
-        [0.5, '#000000ba'],
-        [1, '#00000000'],
-      ]);
-      c.restore();
-    }
-    c.globalCompositeOperation = 'source-over';
   }
   type(zoom, route) {
     const {
@@ -488,20 +585,28 @@ class Renderer {
       const n = nodes[i],
         k = i * stride;
       const far = n.hop > 1,
-        hot = hover === i,
-        hub = !i;
+        hot = hover === i || this.link?.i === i || this.link?.j === i,
+        hub = !this.scene.level && !i;
+      const level = this.scene.level;
+      const landmark = level && !far && this.scene.projection.ids.length <= 7;
       const x = p[k + 8],
         y = p[k + 9];
       const semantic = this.scene.styles.get(n.kind).prominent;
       const labelW = tag.w,
         labelH = tag.h;
       let left = x - labelW / 2;
-      let top = y + (hub ? 25 : n.hop === 1 ? 8 : 4);
-      if (mobile && !hub) {
+      let top = y + (landmark ? 16 : hub ? 25 : n.hop === 1 ? 8 : 4);
+      if ((mobile || level) && !hub) {
         left = clamp(left, 4, w - labelW - 4);
         if (x < 0 || x > w) left = x - labelW / 2;
       }
-      if (mobile && n.hop === 1 && y < p[9] - 10 && y > p[9] - 85) top = y - labelH - 8;
+      if (landmark && !mobile && x >= 122 && Math.abs(y - h * 0.5) < 150) left = Math.max(left, 125);
+      if (!level && mobile && n.hop === 1 && y < p[9] - 10 && y > p[9] - 85) top = y - labelH - 8;
+      const safe = (t) =>
+        !level ||
+        (t >= (this.h <= 570 ? 55 : mobile ? 94 : 83) &&
+          t + labelH < h - (mobile || this.h <= 570 ? 104 : 73) &&
+          (mobile || this.h <= 570 || left > 122 || Math.abs(t - h * 0.5) > 130));
       const visible =
         left + labelW > 0 &&
         left < w &&
@@ -510,13 +615,13 @@ class Renderer {
         (!far ||
           hot ||
           (this.distant &&
-            (semantic || zoom > 1.38) &&
+            (level || semantic || zoom > 1.38) &&
             extra < maxExtra &&
             left > (mobile ? 6 : 112) &&
             left + labelW < w - 15 &&
             top > 72 &&
             top + labelH < h - 96));
-      const margin = far ? 24 : 2;
+      const margin = far ? 24 : level && this.scene.count > 40 ? 15 : 2;
       let overlap =
         visible &&
         used.some(
@@ -526,9 +631,10 @@ class Renderer {
             top < b.b + margin &&
             top + labelH > b.t - margin,
         );
-      if (overlap && !far && !hub) {
-        const alt = y - labelH - 10;
+      if ((overlap || !safe(top)) && !far && !hub && !(level && this.scene.count > 40)) {
+        const alt = y - labelH - (landmark ? 16 : 10);
         if (
+          safe(alt) &&
           !used.some(
             (b) => left < b.r + 2 && left + labelW > b.l - 2 && alt < b.b + 2 && alt + labelH > b.t - 2,
           )
@@ -537,7 +643,7 @@ class Renderer {
           overlap = false;
         }
       }
-      const show = visible && (!overlap || hot);
+      const show = visible && safe(top) && (!overlap || (hot && !level));
       if (!show) {
         if (tag.show !== false) tag.btn.style.visibility = 'hidden';
         tag.show = false;
@@ -555,7 +661,7 @@ class Renderer {
         hot || traced
           ? 1
           : (far ? clamp(0.55 + (zoom - 1) * 0.32, 0.28, 0.93) : 1) *
-            (hover >= 0 && i && !this.adjacent[hover].has(i) ? 0.59 : 1);
+            (this.link || (hover >= 0 && (level || i) && !this.adjacent[hover].has(i)) ? 0.59 : 1);
       const blur = far && !hot && !traced ? clamp((1.47 - zoom) * 1.34, 0, 1.7) : 0;
       const el = tag.btn;
       el.style.transform = 'translate(' + left + 'px,' + top + 'px)';

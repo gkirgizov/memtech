@@ -215,6 +215,10 @@ kbd {
   height: 36px;
 }
 #depth {
+  max-height: calc(100% - 292px);
+  max-width: min(23vw, 185px);
+  overflow: auto;
+  scrollbar-width: none;
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
@@ -236,6 +240,7 @@ kbd {
 .level {
   position: relative;
   font-size: 13px;
+  flex: none;
   color: #91a1b7;
   min-height: 44px;
   gap: 14px;
@@ -387,7 +392,16 @@ footer {
   letter-spacing: -0.035em;
   color: #fff9eb;
 }
-.label.hub small {
+.label.landmark {
+  font: normal clamp(19px, 1.9vw, 33px)/1.12 var(--serif);
+  letter-spacing: -0.025em;
+  color: #fff9eb;
+}
+.label.atlas.far {
+  pointer-events: none;
+}
+.label.hub small,
+.label.landmark small {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -400,6 +414,11 @@ footer {
   color: var(--tone);
   text-transform: uppercase;
   letter-spacing: 0.145em;
+}
+.label.landmark small {
+  margin-top: 6px;
+  font-size: 10px;
+  letter-spacing: 0.16em;
 }
 .label.hub small::after {
   content: '';
@@ -619,6 +638,8 @@ footer {
   }
   #depth {
     top: auto;
+    max-width: none;
+    max-height: none;
     bottom: max(63px, calc(env(safe-area-inset-bottom) + 46px));
     left: var(--pad);
     right: var(--pad);
@@ -664,6 +685,13 @@ footer {
   .label.hub {
     font-size: clamp(22px, 6.2vw, 28px);
   }
+  .label.landmark {
+    font-size: clamp(15px, 4.3vw, 20px);
+  }
+  .label.landmark small {
+    font-size: 8px;
+    margin-top: 4px;
+  }
   .label.hub small {
     font-size: 9px;
     margin-top: 7px;
@@ -684,9 +712,6 @@ footer {
   }
 }
 @media (max-height: 570px) {
-  #depth {
-    display: none;
-  }
   #ancestor {
     display: none;
   }
@@ -751,4 +776,12 @@ footer {
   box-shadow:
     0 0 12px 5px currentColor,
     0 0 50px 16px currentColor;
+}
+#tooltip span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 4px;
+  color: #b7cde5;
 }

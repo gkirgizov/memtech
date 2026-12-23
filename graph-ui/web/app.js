@@ -2,6 +2,10 @@
 const $ = (id) => document.getElementById(id);
 const offline = document.documentElement.dataset.source === 'snapshot';
 const memory = new Memory();
+const atlas = new Atlas(memory);
+let levelKind = null,
+  flight = null,
+  inspectedPair;
 const world = $('world');
 const panel = $('panel');
 const content = $('content');
@@ -66,7 +70,18 @@ function paint(now) {
     if (Math.abs(cam[prop] - target[prop]) < epsilon) cam[prop] = target[prop];
     else moving = true;
   }
-  renderer.draw(cam);
+  if (flight) {
+    const linear = clamp((now - flight.start) / flight.duration, 0, 1);
+    flight.t = linear * linear * (3 - 2 * linear);
+    moving ||= linear < 1;
+  } else if (
+    levelKind &&
+    !traveling &&
+    atlas.window(levelKind, cam, innerWidth, innerHeight)?.key !== renderer.scene.windowKey
+  ) {
+    install(focusId, true);
+  }
+  renderer.draw(cam, flight, !moving);
   const pct = Math.round(cam.zoom * 100) + '%';
   if ($('percent').textContent !== pct) $('percent').textContent = pct;
   if (moving) requestPaint();
@@ -79,40 +94,95 @@ function center() {
 }
 function zoomAt(scale, x = innerWidth / 2, y = innerHeight * 0.458) {
   stopGlide();
-  const z = clamp(target.zoom * scale, 0.45, 3.75);
+  const limit = levelKind ? Math.max(4, Math.sqrt(memory.counts[levelKind] / 4)) : 3.75;
+  const z = clamp(target.zoom * scale, 0.45, limit);
   target.x = ((target.x - x + innerWidth * 0.5) * z) / target.zoom + x - innerWidth * 0.5;
   target.y = ((target.y - y + innerHeight * 0.458) * z) / target.zoom + y - innerHeight * 0.458;
   target.zoom = z;
   requestPaint();
 }
 function updateChrome() {
-  $('totals').textContent = plural(memory.nodes.size, 'node') + '  ·  ' + plural(memory.links, 'link');
+  const levelStyle = memory.style(levelKind);
+  $('totals').textContent = levelKind
+    ? memory.counts[levelKind].toLocaleString('en-US') +
+      ' ' +
+      levelStyle.plural.toLowerCase() +
+      '  ·  ' +
+      plural(renderer.scene.edges.length, 'link')
+    : plural(memory.nodes.size, 'node') + '  ·  ' + plural(memory.links, 'link');
+  $('source').title = levelKind ? 'List ' + levelStyle.plural.toLowerCase() : 'Browse all nodes';
+  $('hint').textContent = levelKind ? 'Select a link to inspect' : 'Click to explore';
   const active = memory.nodes.get(focusId);
   const path = navigation.at(-1);
   $('path').hidden = !path;
   $('ancestor').textContent = path?.title || '';
-  $('depth').replaceChildren();
+  document.title = levelStyle
+    ? levelStyle.plural + ' · memtech'
+    : active
+      ? active.title + ' · memtech'
+      : 'memtech · Memory graph';
+  const depth = $('depth');
+  const key = JSON.stringify([levelKind, active?.kind, memory.counts, [...memory.styles]]);
+  if (key === depth.dataset.key) return;
+  depth.dataset.key = key;
+  const scroll = [depth.scrollLeft, depth.scrollTop];
+  depth.replaceChildren();
   for (const kind of memory.levels) {
     if (!memory.counts[kind]) continue;
-    const level = button(memory.style(kind).label, () => browse(kind), 'level');
+    const level = button(
+      memory.style(kind).plural,
+      () => {
+        if (levelKind === kind) center();
+        else {
+          const keep =
+            levelKind &&
+            cam.zoom <= 1.65 &&
+            Math.abs(cam.x) < innerWidth * 0.45 &&
+            Math.abs(cam.y) < innerHeight * 0.45;
+          go(focusId, 'push', keep ? { ...cam } : null, kind);
+        }
+      },
+      'level',
+    );
     level.style.setProperty('--tone', memory.style(kind).color);
-    level.classList.toggle('active', kind === active?.kind);
-    if (active?.kind === kind) level.setAttribute('aria-current', 'true');
-    level.title = 'Browse ' + plural(memory.counts[kind], kind);
+    level.classList.toggle('active', kind === (levelKind || active?.kind));
+    level.setAttribute('aria-pressed', String(levelKind === kind));
+    level.title =
+      (levelKind === kind ? 'Recenter ' : 'Show ') +
+      memory.counts[kind] +
+      ' ' +
+      memory.style(kind).plural.toLowerCase();
     $('depth').append(level);
   }
-  document.title = active ? active.title + ' · memtech' : 'memtech · Memory graph';
+  [depth.scrollLeft, depth.scrollTop] = scroll;
+  depth.querySelector('.active')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 }
-function install(key, refresh = false, restore = null) {
-  const scene = memory.scene(key, renderer.mobile ? 6 : 12);
-  focusId = scene.nodes[0]?.id;
-  updateChrome();
+function install(key, refresh = false, restore = null, level = levelKind) {
+  if (level && !memory.style(level)) {
+    level = null;
+    restore = null;
+    refresh = false;
+  }
+  if (!refresh) {
+    cam = restore || camera();
+    target = { ...cam };
+    stopGlide();
+  }
+  levelKind = level;
+  focusId = memory.nodes.has(key) ? key : memory.home;
+  const scene = level
+    ? atlas.scene(level, cam, innerWidth, innerHeight)
+    : memory.scene(focusId, renderer.mobile ? 6 : 12);
   tell(
     focusId ? '' : 'No stored exchanges yet. This view will update when the service saves a session.',
   );
   // A live change outside the current neighborhood only changes the counters.
   const signature = JSON.stringify([
+    level,
+    scene.windowKey,
     scene.caption,
+    scene.context,
+    [...memory.styles],
     scene.nodes.map((n) => [
       n.id,
       n.kind,
@@ -127,22 +197,23 @@ function install(key, refresh = false, restore = null) {
   if (refresh && signature === canvasKey) {
     // A shortcut outside this projection can change the highlighted path.
     renderer.scene.paths = scene.paths;
-    if (renderer.hover > 0) requestPaint();
+    renderer.scene.projection = scene.projection;
+    updateChrome();
+    if (renderer.hover >= 0 || renderer.link) requestPaint();
     return;
   }
   canvasKey = signature;
   renderer.setScene(scene);
+  updateChrome();
   if (!refresh) {
-    cam = restore || camera();
-    target = { ...cam };
-    stopGlide();
-    renderer.draw(cam);
+    renderer.draw(cam, flight);
     $('percent').textContent = Math.round(cam.zoom * 100) + '%';
   } else requestPaint();
 }
 function ingest(delta) {
   memory.apply(delta);
-  navigation = navigation.filter((n) => memory.nodes.has(n.id));
+  navigation = navigation.filter((n) => (n.level ? memory.style(n.level) : memory.nodes.has(n.id)));
+  if (panelView === 'browse' && selectedKind && !memory.style(selectedKind)) closePanel();
   if (traveling) {
     pendingRefresh = true;
     return;
@@ -150,6 +221,7 @@ function ingest(delta) {
   const visibleChange =
     delta.reset ||
     delta.schema ||
+    levelKind ||
     !focusId ||
     renderer.scene.nodes.some(
       (n) => delta.nodes[n.id] || !memory.nodes.has(n.id) || memory.adj.get(n.id).size !== n.degree,
@@ -166,13 +238,67 @@ function ingest(delta) {
   )
     detail();
   if (panelView === 'browse') results();
+  if (panelView === 'evidence') evidence(...inspectedPair);
 }
 
 // The chosen point stays under the eye as the old plane dissolves. Reverse the
 // camera move on return. Only the transient compositor layers have blur filters.
-async function go(id, mode = 'push', restore = null) {
+async function changeLevel(id, level, restore) {
+  if (reduce) return install(id, false, restore, level);
+  const before = memory.style(levelKind || memory.nodes.get(focusId)?.kind);
+  const after = memory.style(level || memory.nodes.get(id).kind);
+  const direction = Math.sign(after.depth - before.depth) || (level ? -1 : 1);
+  const duration = 620;
+  // A transient, dissolving copy retains the outgoing edges. Each shared
+  // point moves from its previous screen position to its new projection.
+  const canvas = renderer.canvas;
+  const ghost = document.createElement('canvas');
+  ghost.width = canvas.width;
+  ghost.height = canvas.height;
+  ghost.getContext('2d').drawImage(canvas, 0, 0);
+
+  const fade = [
+    { opacity: 1, filter: 'blur(0px)' },
+    { opacity: 0, filter: 'blur(7px)' },
+  ];
+  try {
+    const old = renderer.capture();
+    const veil = $('veil').animate(
+      [
+        { opacity: 0, transform: 'scale(' + (direction > 0 ? 1 : 1.48) + ')' },
+        { opacity: 0.72 * renderer.mist, offset: 0.43 },
+        { opacity: 0, transform: 'scale(' + (direction > 0 ? 1.48 : 1) + ')' },
+      ],
+      { duration: duration + 120 },
+    );
+    await $('labels').animate(fade, { duration: 120 }).finished;
+    world.insertBefore(ghost, canvas);
+    ghost.animate(fade, { duration: 350, fill: 'forwards' });
+    flight = { old, direction, duration, t: 0, start: performance.now() };
+    install(id, false, restore, level);
+    requestPaint();
+    canvas.animate([{ opacity: 0.26 }, { opacity: 1 }], { duration: 350 });
+    await Promise.all([
+      veil.finished,
+      $('labels').animate(
+        [
+          { opacity: 0, filter: 'blur(7px)' },
+          { opacity: 0, filter: 'blur(7px)', offset: 0.16 },
+          { opacity: 1, filter: 'blur(0px)' },
+        ],
+        { duration },
+      ).finished,
+    ]);
+  } finally {
+    flight = null;
+    ghost.remove();
+    requestPaint();
+  }
+}
+
+async function go(id, mode = 'push', restore = null, level = null) {
   if (traveling || !memory.nodes.has(id)) return;
-  if (id === focusId && mode === 'push') {
+  if (!levelKind && !level && id === focusId && mode === 'push') {
     detail();
     return;
   }
@@ -184,9 +310,28 @@ async function go(id, mode = 'push', restore = null) {
   cancelHold();
   pointers.clear();
   if (mode === 'push' && old)
-    navigation.push({ id: old, title: memory.nodes.get(old).title, cam: { ...cam } });
+    navigation.push({
+      id: old,
+      level: levelKind,
+      title: memory.style(levelKind)?.plural || memory.nodes.get(old).title,
+      cam: { ...cam },
+    });
   if (navigation.length > 120) navigation.shift();
   if (mode === 'home') navigation = [];
+  try {
+    if (level || levelKind) await changeLevel(id, level, restore);
+    else await changeFocus(id, old, mode, restore);
+  } finally {
+    traveling = false;
+    if (pendingRefresh) {
+      pendingRefresh = false;
+      install(focusId, true);
+    }
+  }
+  if (!levelKind && memory.style(memory.nodes.get(focusId)?.kind)?.exchange) detail();
+}
+
+async function changeFocus(id, old, mode, restore) {
   const was = renderer.scene.nodes.findIndex((n) => n.id === id);
   const k = was * stride;
   const x = innerWidth / 2,
@@ -200,73 +345,63 @@ async function go(id, mode = 'push', restore = null) {
   const from = { transform: 'translate(0px,0px) scale(1)', opacity: 1, filter: 'blur(0px)' };
   const layer = $('world');
   layer.style.transformOrigin = '50% 45.8%';
-  try {
-    if (!reduce) {
-      // The point and cloud bridge the two projections without simulating unseen nodes.
-      const dx = clamp(vx, -x, x),
-        dy = clamp(vy, -y, y);
-      const duration = 575;
-      const beacon = $('beacon');
-      beacon.style.color = memory.style(memory.nodes.get(id).kind).color;
-      beacon.animate(
-        [
-          { opacity: 0.8, transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.62)' },
-          { opacity: 0.58, transform: 'translate(0,0) scale(2.9)', filter: 'blur(12px)', offset: 0.43 },
-          { opacity: 0, transform: 'translate(0,0) scale(1)', filter: 'blur(0px)' },
-        ],
-        { duration, easing: 'cubic-bezier(.31,.04,.23,1)' },
-      );
-      $('veil').animate(
-        [
-          { opacity: 0, transform: 'scale(' + (back ? 1.65 : 1) + ')' },
-          { opacity: 0.91 * renderer.mist, offset: 0.37 },
-          { opacity: 0, transform: 'scale(' + (back ? 1 : 1.65) + ')' },
-        ],
-        { duration },
-      );
-      await layer.animate(
-        [
-          from,
-          {
-            transform: 'translate(' + -vx * 0.6 + 'px,' + -vy * 0.6 + 'px) scale(' + scale + ')',
-            opacity: 0.09,
-            filter: 'blur(9px)',
-          },
-        ],
-        { duration: 215, easing: 'cubic-bezier(.48,.02,.96,.6)' },
-      ).finished;
-    }
-    install(id, false, restore);
-    if (!reduce) {
-      await layer.animate(
-        [
-          {
-            transform:
-              'translate(' + vx * 0.12 + 'px,' + vy * 0.12 + 'px) scale(' + (back ? 1.38 : 0.7) + ')',
-            opacity: 0.12,
-            filter: 'blur(9px)',
-          },
-          from,
-        ],
-        { duration: 360, easing: 'cubic-bezier(.1,.72,.23,1)' },
-      ).finished;
-    }
-  } finally {
-    traveling = false;
-    // An SSE patch can arrive during either half of the flight.
-    if (pendingRefresh) {
-      pendingRefresh = false;
-      install(focusId, true);
-    }
+  if (!reduce) {
+    // The point and cloud bridge the two projections without simulating unseen nodes.
+    const dx = clamp(vx, -x, x),
+      dy = clamp(vy, -y, y);
+    const duration = 575;
+    const beacon = $('beacon');
+    beacon.style.color = memory.style(memory.nodes.get(id).kind).color;
+    beacon.animate(
+      [
+        { opacity: 0.8, transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.62)' },
+        { opacity: 0.58, transform: 'translate(0,0) scale(2.9)', filter: 'blur(12px)', offset: 0.43 },
+        { opacity: 0, transform: 'translate(0,0) scale(1)', filter: 'blur(0px)' },
+      ],
+      { duration, easing: 'cubic-bezier(.31,.04,.23,1)' },
+    );
+    $('veil').animate(
+      [
+        { opacity: 0, transform: 'scale(' + (back ? 1.65 : 1) + ')' },
+        { opacity: 0.91 * renderer.mist, offset: 0.37 },
+        { opacity: 0, transform: 'scale(' + (back ? 1 : 1.65) + ')' },
+      ],
+      { duration },
+    );
+    await layer.animate(
+      [
+        from,
+        {
+          transform: 'translate(' + -vx * 0.6 + 'px,' + -vy * 0.6 + 'px) scale(' + scale + ')',
+          opacity: 0.09,
+          filter: 'blur(9px)',
+        },
+      ],
+      { duration: 215, easing: 'cubic-bezier(.48,.02,.96,.6)' },
+    ).finished;
   }
-  if (memory.style(memory.nodes.get(focusId)?.kind)?.exchange) detail();
+  install(id, false, restore);
+  if (!reduce) {
+    await layer.animate(
+      [
+        {
+          transform:
+            'translate(' + vx * 0.12 + 'px,' + vy * 0.12 + 'px) scale(' + (back ? 1.38 : 0.7) + ')',
+          opacity: 0.12,
+          filter: 'blur(9px)',
+        },
+        from,
+      ],
+      { duration: 360, easing: 'cubic-bezier(.1,.72,.23,1)' },
+    ).finished;
+  }
 }
 function back() {
   if (traveling) return;
   if (panelView) closePanel();
   else if (navigation.length) {
     const prev = navigation.pop();
-    go(prev.id, 'back', prev.cam);
+    go(memory.nodes.has(prev.id) ? prev.id : memory.home, 'back', prev.cam, prev.level);
   } else center();
 }
 
@@ -300,7 +435,9 @@ function browse(kind = '') {
   const field = add('input', '');
   field.id = 'filter';
   field.type = 'search';
-  field.placeholder = kind ? 'Filter ' + kind + 's' : 'Search titles and text';
+  field.placeholder = kind
+    ? 'Filter ' + memory.style(kind).plural.toLowerCase()
+    : 'Search titles and text';
   field.setAttribute('aria-label', field.placeholder);
   let timer;
   field.oninput = () => {
@@ -344,6 +481,32 @@ async function results() {
   } catch {
     if (id === queryVersion) add('p', 'Unable to load results. Check the connection.', '', list);
   }
+}
+function evidence(a, b) {
+  const projection = renderer.scene.projection;
+  const pair = projection?.between(a, b);
+  if (!pair) return closePanel();
+  inspectedPair = [a, b];
+  const scroll = panelView === 'evidence' ? panel.scrollTop : 0;
+  openPanel('evidence');
+  const meta = add('div', memory.style(levelKind).plural, 'meta');
+  meta.style.setProperty('--tone', memory.style(levelKind).color);
+  add('h2', evidenceLabel(projection, { count: pair.evidence.length, weight: pair.weight }));
+  for (const id of [a, b]) content.append(row(memory.nodes.get(id)));
+  if (pair.direct) add('h3', 'Direct link · ' + pair.direct);
+  if (pair.evidence.length) {
+    add('h3', pair.evidence.length + ' shared out of ' + pair.union + ' distinct records');
+    let offset = 0;
+    function more() {
+      content.querySelector('.more')?.remove();
+      for (const id of pair.evidence.slice(offset, offset + 30))
+        content.append(row(memory.nodes.get(id)));
+      offset += 30;
+      if (offset < pair.evidence.length) content.append(button('Show more', more, 'more'));
+    }
+    more();
+  }
+  panel.scrollTop = scroll;
 }
 async function detail() {
   if (!focusId) {
@@ -430,7 +593,7 @@ function settings() {
   add('h3', 'Navigation');
   add(
     'p',
-    'Select a node to move into it. Select the center to read it and see every link. Use the level names to browse the whole graph.',
+    'Select a node to move into it. Select the center to read it and see every link. Choose a level for its map. Select a link to see the shared records. Open the dataset menu for a list.',
   );
   add(
     'p',
@@ -447,7 +610,8 @@ function cancelHold() {
 }
 function clearHover() {
   if (!renderer) return;
-  if (renderer.hover !== -1) {
+  if (renderer.hover !== -1 || renderer.link) {
+    renderer.link = null;
     renderer.hover = -1;
     requestPaint();
   }
@@ -468,6 +632,7 @@ world.onpointerdown = (e) => {
     return;
   }
   const i = hit(e);
+  const link = i < 0 && linkAt(renderer, e.clientX, e.clientY, e.pointerType === 'touch');
   cancelHold();
   clearHover();
   stopGlide();
@@ -475,6 +640,7 @@ world.onpointerdown = (e) => {
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   gesture = {
     id: renderer.scene.nodes[i]?.id,
+    pair: link && [renderer.scene.nodes[link.i].id, renderer.scene.nodes[link.j].id],
     startX: e.clientX,
     startY: e.clientY,
     t: e.timeStamp,
@@ -497,9 +663,11 @@ world.onpointermove = (e) => {
   if (!pointers.has(e.pointerId)) {
     if (e.pointerType === 'touch' || pointers.size || panelView) return;
     const next = hit(e);
-    if (renderer.hover !== next) {
+    const link = next < 0 ? linkAt(renderer, x, y, false) : null;
+    if (renderer.hover !== next || renderer.link !== link) {
+      renderer.link = link;
       renderer.hover = next;
-      world.classList.toggle('pointing', next >= 0);
+      world.classList.toggle('pointing', next >= 0 || !!link);
       requestPaint();
     }
     if (!reduce) {
@@ -541,6 +709,7 @@ function finish(e) {
   if (e.timeStamp - gesture.t > 85 || e.type !== 'pointerup' || reduce) stopGlide();
   if (tap) {
     if (gesture.id) go(gesture.id);
+    else if (gesture.pair) evidence(...gesture.pair);
   }
   gesture = null;
   requestPaint();
@@ -563,6 +732,7 @@ $('labels').onclick = (e) => {
 };
 $('labels').onfocusin = (e) => {
   if (e.target.matches('button:focus-visible') && !pointers.size) {
+    renderer.link = null;
     renderer.hover = Number(e.target.dataset.i);
     requestPaint();
   }
@@ -570,10 +740,10 @@ $('labels').onfocusin = (e) => {
 $('labels').onfocusout = clearHover;
 $('options').onclick = () => renderer && settings();
 $('dismiss').onclick = closePanel;
-$('source').onclick = () => browse();
+$('source').onclick = () => browse(levelKind || '');
 $('open-search').onclick = () => browse();
 $('home').onclick = () => {
-  if (focusId === memory.home) {
+  if (!levelKind && focusId === memory.home) {
     navigation = [];
     closePanel();
     center();
@@ -607,7 +777,7 @@ window.onkeydown = (e) => {
   if (e.key === '0') center();
   if (e.key === '+' || e.key === '=') zoomAt(1.25);
   if (e.key === '-') zoomAt(0.8);
-  if (e.key === 'Enter' && e.target === document.body) detail();
+  if (e.key === 'Enter' && e.target === document.body) levelKind ? browse(levelKind) : detail();
   if (!panelView && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
     e.preventDefault();
     stopGlide();

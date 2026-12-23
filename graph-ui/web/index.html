@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/style.css">
   <script defer src="/model.js"></script>
   <script defer src="/render.js"></script>
+  <script defer src="/atlas.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
@@ -61,7 +62,7 @@
   <div id="hints">
     <span><svg class="icon"><use href="#move"/></svg>Drag to pan</span>
     <span><svg class="icon"><use href="#mouse"/></svg>Scroll to zoom</span>
-    <span><svg class="icon"><use href="#cursor"/></svg>Click to explore</span>
+    <span><svg class="icon"><use href="#cursor"/></svg><span id="hint">Click to explore</span></span>
   </div>
   <div class="tools">
     <div class="glass zoom">
