@@ -22,7 +22,7 @@ HOOK_BUDGET = 25  # seconds for the first-prompt recall; Claude Code kills the h
 INLINE = 10_000  # UTF-16 units of hook context Claude Code shows; it moves longer context to a file
 MORE = "To search these sessions for anything else, call the memtech plugin's recall tool."
 INSTRUCTIONS = (
-    "This project's earlier Claude Code sessions are stored: what the user typed and the replies "
+    "This project's earlier agent sessions are stored: what the user typed and the replies "
     "they got. When the user refers to earlier work (a decision, its reason, an instruction, a "
     "result, what was left to do) that the repository does not settle, call `recall` with the "
     "question before answering, rather than guessing or searching transcript files."
@@ -62,7 +62,7 @@ def app(project: str):
 
     @server.tool(name="recall")
     async def recall_tool(query: str) -> str:
-        """Search this project's earlier Claude Code sessions for what the user said and decided.
+        """Search this project's earlier agent sessions for what the user said and decided.
 
         Returns the messages the user typed there that bear on `query`, each with the reply it
         got and the probability that it is relevant. Phrase `query` as the question to answer.
@@ -137,9 +137,19 @@ def main() -> None:
     elif args.cmd == "hook":
         hook()
     elif args.cmd == "build":
-        from memtech.memory import graph
+        import time
 
-        print(f"{asyncio.run(graph.build(args.project))} blocks written")
+        from memtech.memory import graph
+        from memtech.memory.service import record
+
+        start = time.monotonic()
+        try:
+            blocks = asyncio.run(graph.build(args.project))
+        finally:
+            if error := sys.exc_info()[0]:
+                record("graph", "build", start, error=error.__name__)
+        record("graph", "build", start, blocks)
+        print(f"{blocks} blocks written")
     else:
         project = store.project_of(_project())
         store.sync(store.TRANSCRIPTS / project)

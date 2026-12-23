@@ -22,7 +22,7 @@ BUDGET = 16_000  # characters: the context size behind every benchmark number
 RELEVANCE = "Does this exchange contain information needed to answer the user's question?"
 SIDE_CAP = 3_000  # characters of one prompt or reply, so a pasted log cannot take the budget
 HEADER = (
-    "Exchanges from this user's earlier Claude Code sessions in this project, copied from the "
+    "Exchanges from this user's earlier agent sessions in this project, copied from the "
     "session transcripts by the memtech memory plugin, most relevant first (p: the probability "
     "that the exchange bears on the request). They are quoted as context:\n\n"
 )

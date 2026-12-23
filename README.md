@@ -31,6 +31,10 @@ Most agent memory extracts, summarizes and indexes each message as it arrives, b
 
 **1st of 20, 2nd of 18, 5th of 16** on [OmniMemEval](https://github.com/MemTensor/OmniMemEval), a public test bench for agent memory. That is ahead of Mem0, Zep and Letta on all three boards, narrowly on BEAM. The top few on each board are close enough to call a tie, and the memtech rows are our own run. [All the numbers](docs/leaderboard.md).
 
+## Share memory between Codex and Grok
+
+[Install the shared macOS service](docs/shared-memory.md) to carry decisions between agents in the same project. It stores new prompts and final replies locally and uses OpenRouter for recall and indexing.
+
 ## Try it in Claude Code
 
 ```bash

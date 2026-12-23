@@ -1,6 +1,6 @@
 [project]
 name = "memtech"
-version = "0.2.2"
+version = "0.3.0"
 description = "Benchmark infrastructure and baselines for in-loop learned LLM memory (memtech R&D program)"
 requires-python = ">=3.11"
 dependencies = [
@@ -13,6 +13,7 @@ dependencies = [
 [project.scripts]
 datasets = "memtech.dmm.datasets:app"
 memtech-memory = "memtech.memory.cli:main"
+memtech-service = "memtech.memory.service:main"
 
 [dependency-groups]
 dev = [
