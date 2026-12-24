@@ -51,6 +51,8 @@ exchange. See the [graph controls](graph-ui/README.md) and the
 claude plugin install memtech --marketplace gkirgizov/memtech
 ```
 
+For an existing installation, run `claude plugin update memtech@memtech` and restart Claude Code.
+
 Claude now remembers your earlier sessions in each project. Your first message in a new session arrives with the past exchanges that matter for it, and Claude can look up more whenever it needs to.
 
 It needs [uv](https://docs.astral.sh/uv/) and an [OpenRouter key](https://openrouter.ai/keys) in `OPENROUTER_API_KEY`. A lookup costs about 3 cents per thousand stored exchanges. Past about a hundred exchanges, the plugin also writes short notes on your sessions in the background and looks things up through them, so a lookup's cost stops growing with the history. Sessions and notes are kept in `~/.memtech`. Delete the folder to forget everything.
