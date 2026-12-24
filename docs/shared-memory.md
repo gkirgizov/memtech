@@ -47,7 +47,7 @@ private prompts and replies, so keep it private. It stays valid until the
 service restarts.
 
 To update an existing installation, finish active turns and run these commands
-from the v0.4.0 checkout.
+from the v0.4.1 checkout.
 
 ```sh
 uv pip install --python ~/.memtech/runtime/bin/python --reinstall-package memtech .
@@ -74,29 +74,29 @@ local.memtech.daemon and local.memtech.daily, run
 `launchctl bootout gui/$(id -u)/LABEL` with its label, then remove its plist from
 ~/Library/LaunchAgents. This leaves local history and the key in place.
 
-## Optional combined graph reader in 0.3.1
+## Default graph recall
 
-The classic graph remains the default. The combined reader ranks short descriptions
+Starting with v0.4.1, the combined reader is the default for long histories. It ranks short descriptions
 of what each session covered, scores blocks on their notes, then scores individual
 facts. It also scores the user side of up to 40 existing lexical candidates. The
 context can contain both notes and quoted exchanges. Check original messages before
 relying on a date, sum or change of plan.
 
-**Extra processing and cost.** Enabling this option sends stored notes from each
+**Indexing cost.** The combined reader sends stored notes from each
 graph session to Gemini Flash-Lite via OpenRouter to build its description. The
 first graph build can process the entire existing index. Later builds reuse
 descriptions until the session notes change. This can be costly on long or
 frequently updated sessions. The filter budget is an estimate, not a billing cap.
 
-To opt in, create an empty file at `~/.memtech/combined`. To revert, remove that
-file. Both actions take effect on the next graph operation. With a custom
+To use the classic reader, create an empty file at `~/.memtech/classic`.
+Remove it to restore the combined reader. Both actions take effect on the next graph operation. With a custom
 `MEMTECH_HOME`, use that directory. An explicit `MEMTECH_GRAPH_READ=classic`
 or `MEMTECH_GRAPH_READ=combined` in the service environment overrides the file.
 The setting applies to projects sharing that memory home. Small histories retain
 their previous behavior. While descriptions are pending, or if a history exceeds
 the supported indexing or routing limits, the classic graph remains available.
 
-### Evidence for the preview
+### BEAM-10M validation
 
 On 40 BEAM-10M questions from two reserved conversations, the combined graph
 averaged 54.0 versus 45.9 for the original graph across two answer and judge

@@ -1,4 +1,4 @@
-"""Opt-in graph reader from the cost-controlled BEAM run.
+"""Default graph reader for long histories from the cost-controlled BEAM run.
 
 Index only changed sessions in the background. At read time reserve a share for
 scoring individual notes, and let the remaining budget determine session depth.
@@ -44,7 +44,7 @@ SUBJECTS = (
 def enabled():
     return (
         os.environ.get(
-            "MEMTECH_GRAPH_READ", "combined" if (store.HOME / "combined").is_file() else "classic"
+            "MEMTECH_GRAPH_READ", "classic" if (store.HOME / "classic").is_file() else "combined"
         )
         == "combined"
     )

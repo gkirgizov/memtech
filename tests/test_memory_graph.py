@@ -114,7 +114,8 @@ def test_a_build_writes_up_each_block_once_and_catches_up_with_a_resumed_session
     assert graph._load("p")["built"]["c1saaaaaaaa0000_10"] == 3
 
 
-def test_a_recall_walks_a_large_history_and_shows_rules_notes_and_exchanges(net):
+def test_classic_reader_shows_rules_notes_and_exchanges(net, monkeypatch):
+    monkeypatch.setenv("MEMTECH_GRAPH_READ", "classic")
     _store("p", _history(60, 3000))
     asyncio.run(graph.build("p"))
     context, n = asyncio.run(graph.read("p", "what is the release codename?", "2026-12-01"))
@@ -215,7 +216,8 @@ def test_the_plugin_writes_up_a_block_as_the_benchmarked_builder_does(net, tmp_p
     ]
 
 
-def test_an_exchange_that_sets_a_rule_and_answers_the_question_keeps_its_reply(net):
+def test_an_exchange_that_sets_a_rule_and_answers_the_question_keeps_its_reply(net, monkeypatch):
+    monkeypatch.setenv("MEMTECH_GRAPH_READ", "classic")
     history = _history(60, 3000)
     history[A][3] = (
         history[A][3][0],
@@ -228,10 +230,10 @@ def test_an_exchange_that_sets_a_rule_and_answers_the_question_keeps_its_reply(n
     assert "Standing instructions" in context and "code freeze starts on monday" in context
 
 
-def test_combined_reader_reuses_index_and_handles_hook_budget(net, monkeypatch):
+def test_default_reader_reuses_index_and_handles_hook_budget(net, monkeypatch):
     from memtech.memory import combined
 
-    monkeypatch.setenv("MEMTECH_GRAPH_READ", "combined")
+    monkeypatch.delenv("MEMTECH_GRAPH_READ", raising=False)
     _store("p", _history(60, 3000))
     asyncio.run(graph.build("p"))
     count = net["writer"]
@@ -255,19 +257,22 @@ def test_combined_reader_reuses_index_and_handles_hook_budget(net, monkeypatch):
     assert net["writer"] == count + 1 and combined.ready(q, state)
 
 
-def test_opt_in_on_existing_graph_serves_classic_while_building(net, monkeypatch):
+def test_upgrade_of_existing_graph_serves_classic_while_building(net, monkeypatch):
     from memtech.memory import combined
 
     _store("p", _history(60, 3000))
+    monkeypatch.setenv("MEMTECH_GRAPH_READ", "classic")
     asyncio.run(graph.build("p"))
     assert "subjects" not in graph._load("p")
-    (store.HOME / "combined").touch()
+    monkeypatch.delenv("MEMTECH_GRAPH_READ")
     builds = []
     monkeypatch.setattr(graph, "start_build", builds.append)
     text, _ = asyncio.run(graph.read("p", "what is the release codename?"))
     assert CODENAME in text and builds == ["p"] and combined.HEADER not in text
-    monkeypatch.setenv("MEMTECH_GRAPH_READ", "classic")
+    (store.HOME / "classic").touch()
     assert not combined.enabled()
+    monkeypatch.setenv("MEMTECH_GRAPH_READ", "combined")
+    assert combined.enabled()
 
 
 def test_combined_packing_counts_surrogate_pairs(net):

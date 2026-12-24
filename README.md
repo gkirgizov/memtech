@@ -43,7 +43,7 @@ exchange. See the [graph controls](graph-ui/README.md) and the
 
 [Install the shared macOS service](docs/shared-memory.md) to carry decisions between agents in the same project. It stores new prompts and final replies locally and uses OpenRouter for recall and indexing.
 
-[Try the optional combined graph reader](docs/shared-memory.md#optional-combined-graph-reader-in-031) for longer histories. It adds a paid indexing step.
+On two BEAM-10M validation conversations, the [default graph reader](docs/shared-memory.md#default-graph-recall) scored 54.0 versus 45.9 at roughly the same retrieval cost. The upgrade adds a paid step to index session notes.
 
 ## Try it in Claude Code
 
