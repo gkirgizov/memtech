@@ -74,6 +74,9 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/memtech"]
 
+[tool.hatch.build.targets.sdist]
+exclude = ["/graph-ui/snapshots", "/graph-ui/target", "/graph-ui/node_modules"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py311"
