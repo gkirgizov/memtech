@@ -1,6 +1,6 @@
 [project]
 name = "memtech"
-version = "0.2.2"
+version = "0.4.0"
 description = "Benchmark infrastructure and baselines for in-loop learned LLM memory (memtech R&D program)"
 requires-python = ">=3.11"
 dependencies = [
@@ -13,6 +13,7 @@ dependencies = [
 [project.scripts]
 datasets = "memtech.dmm.datasets:app"
 memtech-memory = "memtech.memory.cli:main"
+memtech-service = "memtech.memory.service:main"
 
 [dependency-groups]
 dev = [
@@ -72,6 +73,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/memtech"]
+
+[tool.hatch.build.targets.sdist]
+exclude = ["/graph-ui/snapshots", "/graph-ui/target", "/graph-ui/node_modules"]
 
 [tool.ruff]
 line-length = 100

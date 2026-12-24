@@ -226,3 +226,53 @@ def test_an_exchange_that_sets_a_rule_and_answers_the_question_keeps_its_reply(n
     asyncio.run(graph.build("p"))
     context, _ = asyncio.run(graph.read("p", "what is the release codename?", "2026-12-01"))
     assert "Standing instructions" in context and "code freeze starts on monday" in context
+
+
+def test_combined_reader_reuses_index_and_handles_hook_budget(net, monkeypatch):
+    from memtech.memory import combined
+
+    monkeypatch.setenv("MEMTECH_GRAPH_READ", "combined")
+    _store("p", _history(60, 3000))
+    asyncio.run(graph.build("p"))
+    count = net["writer"]
+    state = graph._load("p")
+    assert len(state["subjects"]) == 2
+    asyncio.run(graph.build("p"))
+    assert net["writer"] == count
+    context, n = asyncio.run(graph.read("p", "what is the release codename?", budget=9910))
+    assert CODENAME in context and combined.HEADER in context and RULE in context
+    assert "AI-assisted sessions" in context and recall.units(context) <= 9910 and n >= 3
+    # A new fact invalidates only its own session index.
+    q, _ = graph.question(store.turns("p"))
+    state["rows"][0]["fact"] += " (changed)"
+    assert not combined.ready(q, state)
+
+    async def refresh():
+        async with graph._writer_http() as http:
+            await combined.index("p", q, state, http)
+
+    asyncio.run(refresh())
+    assert net["writer"] == count + 1 and combined.ready(q, state)
+
+
+def test_opt_in_on_existing_graph_serves_classic_while_building(net, monkeypatch):
+    from memtech.memory import combined
+
+    _store("p", _history(60, 3000))
+    asyncio.run(graph.build("p"))
+    assert "subjects" not in graph._load("p")
+    (store.HOME / "combined").touch()
+    builds = []
+    monkeypatch.setattr(graph, "start_build", builds.append)
+    text, _ = asyncio.run(graph.read("p", "what is the release codename?"))
+    assert CODENAME in text and builds == ["p"] and combined.HEADER not in text
+    monkeypatch.setenv("MEMTECH_GRAPH_READ", "classic")
+    assert not combined.enabled()
+
+
+def test_combined_packing_counts_surrogate_pairs(net):
+    from memtech.memory import combined
+
+    units = [(0.99, None, 0, "🌿" * 500), (0.81, None, 1, "🌀" * 70), (0.29, None, 2, "reject")]
+    out, n = combined.pack(None, units, "", 700)
+    assert n == 1 and out.endswith("🌀" * 70) and recall.units(out) <= 700

@@ -27,3 +27,12 @@ jobs:
       - run: uv run pytest -m "not gpu and not network" -q
       - name: the plugin runs from a plain install
         run: uvx --from . python -c "import memtech.memory.cli, memtech.memory.graph, mcp.server.fastmcp; assert memtech.memory.graph.SCREEN.exists()"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: test the graph explorer
+        working-directory: graph-ui
+        run: |
+          ../.venv/bin/python -m pytest -q tests
+          node --test tests/*.test.cjs
+          cargo test --locked --offline

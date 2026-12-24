@@ -237,6 +237,10 @@ async def build(project: str) -> int:
                 state["built"][block] = state["built"].get(block, 0) + len(ids)
                 _save(project, state)  # progress survives a build cut short
                 written += 1
+            from memtech.memory import combined
+
+            if combined.enabled():
+                await combined.index(project, q, state, http)
         finally:
             await client.aclose()
             await http.aclose()
@@ -294,6 +298,24 @@ def render(g, res: walk.Result, turn_of: dict, budget: int = recall.BUDGET) -> t
 async def read(
     project: str, query: str, today: str | None = None, budget: int = recall.BUDGET
 ) -> tuple[str, int]:
+    from memtech.memory import combined
+
+    if combined.enabled():
+        q, turn_of = question(store.turns(project), query, today or date.today().isoformat())
+        state = _load(project)
+        if combined.ready(q, state):
+            rules = [{"id": k, "rule": v} for k, v in state["rules"].items()]
+            g = graph.build("plugin", CONV, q, state["rows"], rules, theme_rows=[])
+            _topics(g, state["rows"])
+            client = _client()
+            try:
+                result = await combined.read(g, q, turn_of, state, client, budget)
+            finally:
+                await client.aclose()
+            if result is not None:
+                return result
+        elif combined.supported(q, state):
+            start_build(project)
     context, n, _ = await walk_read(project, query, today, budget)
     return context, n
 

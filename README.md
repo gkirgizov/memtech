@@ -31,11 +31,27 @@ Most agent memory extracts, summarizes and indexes each message as it arrives, b
 
 **1st of 20, 2nd of 18, 5th of 16** on [OmniMemEval](https://github.com/MemTensor/OmniMemEval), a public test bench for agent memory. That is ahead of Mem0, Zep and Letta on all three boards, narrowly on BEAM. The top few on each board are close enough to call a tie, and the memtech rows are our own run. [All the numbers](docs/leaderboard.md).
 
+## Explore your memory graph
+
+Run `/memtech:graph` in Claude Code or `memtech-service graph` from a shared
+Codex or Grok project. The browser opens a local, read-only view. Move between
+levels, follow related records and open the saved prompt and reply behind each
+exchange. See the [graph controls](graph-ui/README.md) and the
+[v0.4.0 demo and walkthrough](https://github.com/gkirgizov/memtech/releases/tag/v0.4.0).
+
+## Share memory between Codex and Grok
+
+[Install the shared macOS service](docs/shared-memory.md) to carry decisions between agents in the same project. It stores new prompts and final replies locally and uses OpenRouter for recall and indexing.
+
+[Try the optional combined graph reader](docs/shared-memory.md#optional-combined-graph-reader-in-031) for longer histories. It adds a paid indexing step.
+
 ## Try it in Claude Code
 
 ```bash
 claude plugin install memtech --marketplace gkirgizov/memtech
 ```
+
+For an existing installation, run `claude plugin update memtech@memtech` and restart Claude Code.
 
 Claude now remembers your earlier sessions in each project. Your first message in a new session arrives with the past exchanges that matter for it, and Claude can look up more whenever it needs to.
 

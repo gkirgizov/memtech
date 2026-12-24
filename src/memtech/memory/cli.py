@@ -13,6 +13,7 @@ import asyncio
 import json
 import os
 import sys
+from contextlib import ExitStack, asynccontextmanager
 from pathlib import Path
 
 from memtech.dmm.claude_sessions import AUTOMATED
@@ -22,7 +23,7 @@ HOOK_BUDGET = 25  # seconds for the first-prompt recall; Claude Code kills the h
 INLINE = 10_000  # UTF-16 units of hook context Claude Code shows; it moves longer context to a file
 MORE = "To search these sessions for anything else, call the memtech plugin's recall tool."
 INSTRUCTIONS = (
-    "This project's earlier Claude Code sessions are stored: what the user typed and the replies "
+    "This project's earlier agent sessions are stored: what the user typed and the replies "
     "they got. When the user refers to earlier work (a decision, its reason, an instruction, a "
     "result, what was left to do) that the repository does not settle, call `recall` with the "
     "question before answering, rather than guessing or searching transcript files."
@@ -58,16 +59,42 @@ async def _recall(project: str, query: str) -> str:
 def app(project: str):
     from mcp.server.fastmcp import FastMCP
 
-    server = FastMCP("memtech", instructions=INSTRUCTIONS)
+    viewer = None
+
+    @asynccontextmanager
+    async def lifespan(_server):
+        nonlocal resources, viewer
+        with ExitStack() as resources:
+            try:
+                yield
+            finally:
+                viewer = None
+
+    resources = None
+    server = FastMCP("memtech", instructions=INSTRUCTIONS, lifespan=lifespan)
 
     @server.tool(name="recall")
     async def recall_tool(query: str) -> str:
-        """Search this project's earlier Claude Code sessions for what the user said and decided.
+        """Search this project's earlier agent sessions for what the user said and decided.
 
         Returns the messages the user typed there that bear on `query`, each with the reply it
         got and the probability that it is relevant. Phrase `query` as the question to answer.
         """
         return await _recall(project, query)
+
+    @server.tool(name="open_graph")
+    async def open_graph_tool() -> str:
+        """Open this Claude project’s local memory graph when the user asks to see it."""
+        from memtech.memory import graph_http
+
+        nonlocal viewer
+        if viewer is None:
+            viewer = resources.enter_context(graph_http.running())
+        url = viewer.register(
+            _project().name or "Claude Code", path=store.HOME / "projects" / project
+        )
+        await asyncio.to_thread(graph_http.open_browser, url)
+        return url
 
     return server
 
@@ -137,9 +164,19 @@ def main() -> None:
     elif args.cmd == "hook":
         hook()
     elif args.cmd == "build":
-        from memtech.memory import graph
+        import time
 
-        print(f"{asyncio.run(graph.build(args.project))} blocks written")
+        from memtech.memory import graph
+        from memtech.memory.service import record
+
+        start = time.monotonic()
+        try:
+            blocks = asyncio.run(graph.build(args.project))
+        finally:
+            if error := sys.exc_info()[0]:
+                record("graph", "build", start, error=error.__name__)
+        record("graph", "build", start, blocks)
+        print(f"{blocks} blocks written")
     else:
         project = store.project_of(_project())
         store.sync(store.TRANSCRIPTS / project)
