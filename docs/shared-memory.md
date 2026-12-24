@@ -32,6 +32,30 @@ The first prompt can receive automatic context. Later the assistant can call
 `recall(query)` explicitly. MCP approvals depend on the host. The separate Claude
 Code plugin retains its transcript store and works without this service.
 
+## Open the memory graph
+
+From a project directory, run `~/.memtech/runtime/bin/memtech-service graph`
+or ask your agent to use the `open_graph` MCP tool. The service landing page
+is [127.0.0.1:8765/graph/](http://127.0.0.1:8765/graph/). The command prints the
+project link and opens it in your browser. Add `--no-open` to print the link
+without launching a browser.
+
+The graph starts reading the selected project's store when the browser requests
+data. It reflects newly saved exchanges and any threads already written by the
+indexer. Opening the graph makes no model calls. The local URL can display
+private prompts and replies, so keep it private. It stays valid until the
+service restarts.
+
+To update an existing installation, finish active turns and run these commands
+from the v0.4.0 checkout.
+
+```sh
+uv pip install --python ~/.memtech/runtime/bin/python --reinstall-package memtech .
+launchctl kickstart -k "gui/$(id -u)/local.memtech.daemon"
+```
+
+Restart Codex or Grok to load the new MCP tool.
+
 ## Check health
 
 Run `~/.memtech/runtime/bin/memtech-service stats`. Every day at 09:00 local time
@@ -57,14 +81,6 @@ of what each session covered, scores blocks on their notes, then scores individu
 facts. It also scores the user side of up to 40 existing lexical candidates. The
 context can contain both notes and quoted exchanges. Check original messages before
 relying on a date, sum or change of plan.
-
-To update an existing macOS service from the v0.3.1 checkout, finish active turns
-first. This reinstalls the wheel and restarts only the memory daemon.
-
-```sh
-uv pip install --python ~/.memtech/runtime/bin/python --reinstall-package memtech .
-launchctl kickstart -k "gui/$(id -u)/local.memtech.daemon"
-```
 
 **Extra processing and cost.** Enabling this option sends stored notes from each
 graph session to Gemini Flash-Lite via OpenRouter to build its description. The

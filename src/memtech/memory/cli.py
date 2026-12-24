@@ -13,6 +13,7 @@ import asyncio
 import json
 import os
 import sys
+from contextlib import ExitStack, asynccontextmanager
 from pathlib import Path
 
 from memtech.dmm.claude_sessions import AUTOMATED
@@ -58,7 +59,19 @@ async def _recall(project: str, query: str) -> str:
 def app(project: str):
     from mcp.server.fastmcp import FastMCP
 
-    server = FastMCP("memtech", instructions=INSTRUCTIONS)
+    viewer = None
+
+    @asynccontextmanager
+    async def lifespan(_server):
+        nonlocal resources, viewer
+        with ExitStack() as resources:
+            try:
+                yield
+            finally:
+                viewer = None
+
+    resources = None
+    server = FastMCP("memtech", instructions=INSTRUCTIONS, lifespan=lifespan)
 
     @server.tool(name="recall")
     async def recall_tool(query: str) -> str:
@@ -68,6 +81,20 @@ def app(project: str):
         got and the probability that it is relevant. Phrase `query` as the question to answer.
         """
         return await _recall(project, query)
+
+    @server.tool(name="open_graph")
+    async def open_graph_tool() -> str:
+        """Open this Claude project’s local memory graph when the user asks to see it."""
+        from memtech.memory import graph_http
+
+        nonlocal viewer
+        if viewer is None:
+            viewer = resources.enter_context(graph_http.running())
+        url = viewer.register(
+            _project().name or "Claude Code", path=store.HOME / "projects" / project
+        )
+        await asyncio.to_thread(graph_http.open_browser, url)
+        return url
 
     return server
 

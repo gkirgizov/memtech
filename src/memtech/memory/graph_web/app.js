@@ -829,7 +829,7 @@ window.onresize = () => {
   requestPaint();
 };
 function connect() {
-  stream = new EventSource('/api/events');
+  stream = new EventSource('api/events');
   stream.onmessage = (e) => ingest(JSON.parse(e.data));
   stream.addEventListener('status', (e) =>
     e.data === 'live' ? setStatus('Live', 'live') : setStatus('Retrying', 'stale'),
@@ -847,11 +847,11 @@ document.onvisibilitychange = () => {
   }
 };
 async function start() {
-  const bytes = offline ? decode('wasm') : await (await fetch('/space.wasm')).arrayBuffer();
+  const bytes = offline ? decode('wasm') : await (await fetch('space.wasm')).arrayBuffer();
   const { instance, module } = await WebAssembly.instantiate(bytes);
   grouped = atlas = new Atlas(memory, module);
   renderer = new Renderer(instance.exports);
-  const info = offline ? { name: 'BEAM 1M' } : await api('info');
+  const info = offline ? { name: document.documentElement.dataset.name || 'Snapshot' } : await api('info');
   $('dataset').textContent = info.name;
   if (info.live) {
     setStatus('Connecting');

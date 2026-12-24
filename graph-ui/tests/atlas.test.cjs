@@ -4,7 +4,7 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-const read = (file) => fs.readFileSync(path.join(__dirname, '../web', file));
+const read = (file) => fs.readFileSync(path.join(__dirname, '../../src/memtech/memory/graph_web', file));
 const { Memory, Atlas, Renderer, edgePoint, linkAt, evidenceLabel, stride } = vm.runInNewContext(
   ['model.js', 'render.js', 'force.js', 'atlas.js'].map(read).join('\n') +
     '\n({Memory,Atlas,Renderer,edgePoint,linkAt,evidenceLabel,stride})',

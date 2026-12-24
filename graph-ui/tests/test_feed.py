@@ -8,8 +8,13 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
-from graph import SNAPSHOT, Live, demo
-from serve import Feed, Handler, page, shared_project
+from graph import SNAPSHOT, demo
+from serve import page, shared_project
+
+from memtech.memory.graph_http import Feed, Handler
+from memtech.memory.graph_ui import project
+
+VIEW = "/graph/local/"
 
 
 def session(path, size=1, name="aaaa"):
@@ -38,7 +43,8 @@ def refresh(feed):
 
 
 def test_deltas_and_missing_provenance(tmp_path):
-    feed = Feed(Live(tmp_path))
+    feed = Feed("Project", path=tmp_path)
+    assert feed.live.stamps is None
     assert not feed.graph.nodes
     path = session(tmp_path)
     [initial] = refresh(feed)
@@ -72,7 +78,8 @@ def test_deltas_and_missing_provenance(tmp_path):
 def test_unchanged_files_and_failure_recovery(tmp_path):
     session(tmp_path)
     file = session(tmp_path, name="bbbb")
-    feed = Feed(Live(tmp_path))
+    feed = Feed("Project", path=tmp_path)
+    feed.refresh()
     with patch.object(Path, "read_text", side_effect=AssertionError("unexpected reread")):
         assert refresh(feed) == []
     file.write_text("{")
@@ -94,28 +101,38 @@ def test_project_scope(tmp_path, monkeypatch):
     assert not folder.exists()
 
 
-def request(feed, path, host="127.0.0.1:8765", site="same-origin"):
+def request(feed, path, host="127.0.0.1:8765", site="same-origin", origin=None, stopped=None):
     # Supply raw HTTP streams so the real request parser and response headers run.
-    raw = f"GET {path} HTTP/1.1\r\nHost: {host}\r\nSec-Fetch-Site: {site}\r\n\r\n"
+    raw = f"GET {path} HTTP/1.1\r\nHost: {host}\r\nSec-Fetch-Site: {site}\r\n"
+    if origin:
+        raw += f"Origin: {origin}\r\n"
+    raw += "\r\n"
     data = io.BytesIO()
     conn = SimpleNamespace(makefile=lambda *_: io.BytesIO(raw.encode()), sendall=data.write)
-    server = SimpleNamespace(feed=feed, server_port=8765, name="Demo")
+    server = SimpleNamespace(views={"local": feed}, server_port=8765, stopped=stopped)
     Handler(conn, ("127.0.0.1", 1234), server)
     return data.getvalue().split(b"\r\n\r\n", 1)
 
 
 def test_handler(tmp_path):
     session(tmp_path)
-    feed = Feed(Live(tmp_path))
-    head, body = request(feed, "/api/index")
+    feed = Feed("Project", path=tmp_path)
+    assert b"Open your memory graph" in request(feed, "/graph/")[1]
+    assert b'src="model.js"' in request(feed, VIEW)[1]
+    assert json.loads(request(feed, VIEW + "api/info")[1])["name"] == "Project"
+    assert b"application/wasm" in request(feed, VIEW + "space.wasm")[0]
+    assert feed.live.stamps is None  # page, metadata and assets do not read the store
+    assert b"404" in request(feed, "/graph/other/api/index")[0]
+    assert b"403" in request(feed, VIEW + "api/index", host="foreign.example")[0]
+    assert b"403" in request(feed, VIEW + "api/index", site="same-site")[0]
+    assert b"403" in request(feed, VIEW + "api/index", origin="http://localhost:9999")[0]
+    assert feed.live.stamps is None
+    head, body = request(feed, VIEW + "api/index")
     assert b"200 OK" in head and b"no-store" in head
     assert b"Long reply" not in body
-    assert json.loads(request(feed, "/api/detail?id=c1saaaa_0")[1])["reply"] == "Long reply 0"
-    assert json.loads(request(feed, "/api/find?q=reply")[1]) == ["c1saaaa_0"]
-    assert b"application/wasm" in request(feed, "/space.wasm")[0]
-    assert b"403" in request(feed, "/api/index", host="foreign.example")[0]
-    assert b"403" in request(feed, "/api/index", site="cross-site")[0]
-    assert b"404" in request(feed, "/../graph.py")[0]
+    assert json.loads(request(feed, VIEW + "api/detail?id=c1saaaa_0")[1])["reply"] == "Long reply 0"
+    assert json.loads(request(feed, VIEW + "api/find?q=reply")[1]) == ["c1saaaa_0"]
+    assert b"404" in request(feed, VIEW + "../graph.py")[0]
 
 
 @pytest.mark.skipif(not SNAPSHOT.exists(), reason="Generate the public snapshot first")
@@ -126,17 +143,13 @@ def test_snapshot():
     )
     assert Counter(t for a, b, t in g.links) == dict(member=23, provenance=308, child=978)
     assert all(a in g.nodes and b in g.nodes for a, b, _ in g.links)
-    html = page(True)
-    assert b"script defer" not in html and b"/style.css" not in html
+    html = page()
+    assert b"script defer" not in html and b'href="style.css"' not in html
     assert b'data-source="snapshot"' in html
 
 
 def test_stream_updates_and_heartbeat(tmp_path):
-    feed = Feed(Live(tmp_path))
-    server = SimpleNamespace(feed=feed, server_port=8765, name="Demo")
-    buf = io.BytesIO()
-    raw = b"GET /api/events HTTP/1.1\r\nHost: localhost:8765\r\n\r\n"
-    conn = SimpleNamespace(makefile=lambda *_: io.BytesIO(raw), sendall=buf.write)
+    feed = Feed("Project", path=tmp_path)
 
     def tick(_):
         if feed.version > 1:
@@ -144,9 +157,8 @@ def test_stream_updates_and_heartbeat(tmp_path):
         session(tmp_path)
         feed.last = 0
 
-    with patch("serve.time.sleep", side_effect=tick):
-        Handler(conn, ("127.0.0.1", 1234), server)
-    headers, frames = buf.getvalue().split(b"\r\n\r\n", 1)
+    stopped = SimpleNamespace(is_set=lambda: False, wait=tick)
+    headers, frames = request(feed, VIEW + "api/events", stopped=stopped)
     assert b"text/event-stream" in headers
     assert b"event: status\ndata: live" in frames
     packets = [json.loads(f[6:]) for f in frames.split(b"\n\n") if f.startswith(b"data: ")]
@@ -155,8 +167,6 @@ def test_stream_updates_and_heartbeat(tmp_path):
 
 
 def test_unrecognized_kind_uses_plain_payload():
-    from graph import project
-
     g = SimpleNamespace(
         kind=["chapter"],
         ids=["ch1"],

@@ -420,7 +420,7 @@ class Memory {
 }
 
 async function api(name, params = {}) {
-  const res = await fetch('/api/' + name + '?' + new URLSearchParams(params));
+  const res = await fetch('api/' + name + '?' + new URLSearchParams(params));
   if (!res.ok) throw Error('Unable to load ' + name);
   return res.json();
 }

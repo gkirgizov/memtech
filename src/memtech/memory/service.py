@@ -11,6 +11,7 @@ import sys
 import time
 from collections import Counter
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 
 from memtech.memory import cli, store
@@ -20,13 +21,16 @@ def digest(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
 
 
-def project(cwd: str) -> str:
+def project_root(cwd: str) -> Path:
     path = Path(cwd)
     if not path.is_absolute():
         raise ValueError("absolute working directory required")
     path = path.resolve()
-    root = next((p for p in (path, *path.parents) if (p / ".git").exists()), path)
-    return "shared-" + digest(str(root))
+    return next((p for p in (path, *path.parents) if (p / ".git").exists()), path)
+
+
+def project(cwd: str) -> str:
+    return "shared-" + digest(str(project_root(cwd)))
 
 
 def record(agent, event, start, count=0, error=""):
@@ -74,13 +78,19 @@ def atomic(path, value):
     tmp.replace(path)
 
 
-async def handle(req):
-    from memtech.memory import graph, recall
-
+async def handle(req, viewer=None):
     agent, event = req["agent"], req["event"]
     if agent not in ("codex", "grok", "claude", "mcp"):
         raise ValueError("unknown client")
-    name = project(req["cwd"])
+    root = project_root(req["cwd"])
+    name = "shared-" + digest(str(root))
+    if event == "graph":
+        if viewer is None:
+            return {"error": "Graph viewer unavailable"}
+        return {"url": viewer.register(root.name or str(root), path=store.HOME / "projects" / name)}
+
+    from memtech.memory import graph, recall
+
     folder = store.HOME / "projects" / name
     folder.mkdir(parents=True, exist_ok=True)
     session = digest(agent + ":" + req.get("session", ""))
@@ -149,12 +159,12 @@ async def handle(req):
     return {"result": context or "No matching exchange in this project's shared memory."}
 
 
-async def connection(reader, writer):
+async def connection(reader, writer, viewer=None):
     start = time.monotonic()
     try:
         try:
             req = json.loads(await asyncio.wait_for(reader.readline(), 5))
-            out = {"alive": True} if req == {"ping": True} else await handle(req)
+            out = {"alive": True} if req == {"ping": True} else await handle(req, viewer)
         finally:
             if error := sys.exc_info()[0]:
                 record("service", "request", start, error=error.__name__)
@@ -168,7 +178,7 @@ async def connection(reader, writer):
 async def daemon():
     import fcntl
 
-    from memtech.memory import recall
+    from memtech.memory import graph_http, recall
 
     with (store.HOME / "service.lock").open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -178,11 +188,12 @@ async def daemon():
         recall._key_env()
         sock = store.HOME / "memory.sock"
         sock.unlink(missing_ok=True)
-        async with await asyncio.start_unix_server(
-            connection, path=sock, limit=8 * 1024 * 1024
-        ) as server:
-            record("service", "start", time.monotonic())
-            await server.serve_forever()
+        with graph_http.running(graph_http.PORT, fallback=True) as viewer:
+            async with await asyncio.start_unix_server(
+                partial(connection, viewer=viewer), path=sock, limit=8 * 1024 * 1024
+            ) as server:
+                record("service", "start", time.monotonic())
+                await server.serve_forever()
 
 
 async def request(payload):
@@ -226,6 +237,17 @@ def bridge(agent):
         out = await request(dict(agent=agent, event="recall", cwd=cwd, text=query))
         return out.get("result") or out["error"]
 
+    @server.tool(name="open_graph")
+    async def open_graph_tool() -> str:
+        """Open this project’s local memory graph when the user asks to see it."""
+        from memtech.memory.graph_http import open_browser
+
+        out = await request(dict(agent=agent, event="graph", cwd=cwd))
+        if "url" not in out:
+            return out.get("error", "Update and restart memtech-service to open the graph.")
+        await asyncio.to_thread(open_browser, out["url"])
+        return out["url"]
+
     server.run()
 
 
@@ -233,16 +255,29 @@ def main():
     import argparse
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["daemon", "bridge", "hook", "daily", "stats"])
+    parser.add_argument("action", choices=["daemon", "bridge", "hook", "graph", "daily", "stats"])
     parser.add_argument(
         "agent", nargs="?", choices=["codex", "grok", "claude", "mcp"], default="mcp"
     )
+    parser.add_argument("--no-open", action="store_true", help="Print the graph URL only")
     args = parser.parse_args()
     store.private()
     if args.action == "daemon":
         asyncio.run(daemon())
     elif args.action == "bridge":
         bridge(args.agent)
+    elif args.action == "graph":
+        from memtech.memory.graph_http import open_browser
+
+        try:
+            out = asyncio.run(request(dict(agent=args.agent, event="graph", cwd=os.getcwd())))
+        except (OSError, ValueError, TimeoutError):
+            parser.exit(1, "Start memtech-service daemon before opening the graph.\n")
+        if "url" not in out:
+            parser.exit(1, "Update and restart memtech-service before opening the graph.\n")
+        print(out["url"], flush=True)
+        if not args.no_open:
+            open_browser(out["url"])
     elif args.action == "hook":
         start = time.monotonic()
         try:

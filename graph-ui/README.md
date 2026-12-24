@@ -1,25 +1,34 @@
 # memtech graph
 
-Open [memtech.html](snapshots/memtech.html) for the self-contained BEAM demo. The HTML includes the Rust WebAssembly module and a compressed public benchmark snapshot. A modern browser can open it from disk. No model, network, build step or API key is needed for this file.
+From Claude Code, run `/memtech:graph`. From a shared Codex or Grok project,
+run `memtech-service graph` from its directory or ask the agent to use the
+`open_graph` tool. The shared service's entry page is
+[127.0.0.1:8765/graph/](http://127.0.0.1:8765/graph/).
 
-## Run locally
+The browser loads a read-only projection of existing memory on demand. It shows
+sessions, source blocks and saved exchanges, plus threads wherever the index
+has written them. The public BEAM demo also has themes.
 
-From the repository root, using the existing environment with the DMM dependencies, run one of the following commands and open [127.0.0.1:8765](http://127.0.0.1:8765).
+## Run a development viewer
+
+Run one of these commands with the repository's dependencies installed and open
+the URL printed by the server.
 
 ```sh
 # Frozen development graph
 .venv/bin/python graph-ui/serve.py
 
-# Follow the installed memtech service for this checkout
+# Follow the installed memtech service's store for this checkout
 .venv/bin/python graph-ui/serve.py --live .
 
-# Follow a specific project folder, e.g. a saved BEAM development run
-.venv/bin/python graph-ui/serve.py --store data/omnimem/state-beam10m-graph/projects/beam_exp_user_graph-v1-10m_1
+# Follow an explicit project store
+.venv/bin/python graph-ui/serve.py --store /path/to/projects/project-id
 ```
 
-The server binds to IPv4 loopback. Use `--port 8766` for a second instance. A live view contains the selected project's prompts and replies. Keep it local. Other processes on this machine can request those records while the server is running.
-
-`--live` resolves the repository root and its shared project under `$MEMTECH_HOME/projects` (default `~/.memtech/projects`). Use `--store` for legacy plugin folders. An empty project waits for its first completed exchange. The viewer never starts the writer, invokes recall, reads API credentials or writes into the service store. Session files supply messages and blocks. Threads appear when the service writes `graph/state.json`. The service currently does not persist themes.
+Use `--port 8766` for a second instance. A live link can reveal saved prompts
+and replies to anyone who can use it on this machine. Keep it private. An empty
+project waits for stored exchanges. The explorer reads saved records and
+existing index data without running the writer or invoking recall.
 
 ## Explore
 
@@ -52,8 +61,8 @@ I reviewed [cosmos.gl v3](https://openjsf.org/blog/cosmos-gl-v3), [Sigma v4](htt
 - Paths count each link once in either direction. The search expands the full adjacency index by breadth-first layers only when needed, caches predecessors per scene and prefers a fully drawn route on ties.
 - Rust in `src/lib.rs` owns deterministic focus placement, depth projection, viewport culling, picking and the density texture. It shares a packed buffer with JavaScript.
 - Canvas 2D draws batched curved links, cached glow sprites and a separate static sky. DOM buttons provide accessible text with collision checks. The camera sleeps once motion settles. The mist transition uses transient compositor layers.
-- Live mode loads topology and short labels. The server keeps the full records and returns bodies on demand. While the page is visible, the sidecar checks file metadata about every 800 ms. A change reparses affected files and compares the assembled index. Server-sent events carry deltas. A reconnect resynchronizes the index. An unrelated update skips repainting the graph.
-- Initial index and server memory scale with the whole project. Search scans text on demand. This PoC does not benchmark million-node rendering or guarantee a particular frame rate.
+- Live mode loads topology and short labels. The server keeps the full records and returns bodies on demand. While the page is visible, the viewer checks file metadata about every 800 ms. A change reparses affected files and compares the assembled index. Server-sent events carry deltas. A reconnect resynchronizes the index. An unrelated update skips repainting the graph.
+- Initial index and server memory scale with the whole project. Search scans text on demand. The viewer has been tested on conversation-sized graphs.
 
 ## Reproduce
 
@@ -64,12 +73,12 @@ Generated snapshots stay out of Git, following the repository's treatment of ben
 .venv/bin/python graph-ui/serve.py --export
 ```
 
-The export command only packages the public demo. The web directory includes the small compiled module. To rebuild it with a Rust toolchain that has the WebAssembly target, run these commands from `graph-ui`.
+The export command only packages the public demo. The Python package includes the small compiled module. To rebuild it with a Rust toolchain that has the WebAssembly target, run these commands from `graph-ui`.
 
 ```sh
 rustup target add wasm32-unknown-unknown
 rustup run stable cargo build --release --target wasm32-unknown-unknown
-cp target/wasm32-unknown-unknown/release/memtech_graph.wasm web/space.wasm
+cp target/wasm32-unknown-unknown/release/memtech_graph.wasm ../src/memtech/memory/graph_web/space.wasm
 ../.venv/bin/python serve.py --export
 ```
 

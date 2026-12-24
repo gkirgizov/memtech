@@ -6,8 +6,8 @@ const test = require('node:test');
 const zlib = require('node:zlib');
 
 const read = (file) => fs.readFileSync(path.join(__dirname, '..', file));
-const Memory = vm.runInNewContext(read('web/model.js') + '\nMemory');
-const k = new WebAssembly.Instance(new WebAssembly.Module(read('web/space.wasm'))).exports;
+const Memory = vm.runInNewContext(read('../src/memtech/memory/graph_web/model.js') + '\nMemory');
+const k = new WebAssembly.Instance(new WebAssembly.Module(read('../src/memtech/memory/graph_web/space.wasm'))).exports;
 const ptr = k.memory.grow(2) * 65536;
 const points = new Float32Array(k.memory.buffer, ptr, 1700 * 12);
 
